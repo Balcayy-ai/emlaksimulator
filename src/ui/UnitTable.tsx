@@ -1,3 +1,4 @@
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { matchesFilter, STATUS_LABEL } from '../domain/filters'
 import type { Unit } from '../domain/types'
@@ -5,8 +6,7 @@ import { floorLabel } from '../domain/units'
 import { useSimulatorStore } from '../store/useSimulatorStore'
 
 /**
- * Satış ofislerinin klasik "kat tablosu": satırlar katlar (üstte en yüksek),
- * sütunlar daire slotları. 3D sahneyle aynı store'u paylaşır.
+ * Mimari kat & daire seçici. Satış sunumunda ekranı açmak için tek tıkla sol kenara daraltılabilir.
  */
 export function UnitTable() {
   const project = useSimulatorStore((s) => s.project)
@@ -40,83 +40,111 @@ export function UnitTable() {
     const units = project?.units.filter((u) => u.blockId === activeBlockId) ?? []
     return {
       available: units.filter((u) => u.status === 'available').length,
+      reserved: units.filter((u) => u.status === 'reserved').length,
       total: units.length,
     }
   }, [project, activeBlockId])
 
   if (!project || !block) return null
 
-  return (
-    <aside className={`unit-table panel ${collapsed ? 'is-collapsed' : ''}`} aria-label="Daire tablosu">
-      <div className="panel-head">
-        <h2>Daire Tablosu</h2>
+  if (collapsed) {
+    return (
+      <div className="table-collapsed-anchor">
         <button
           type="button"
-          className="ghost-btn"
-          onClick={() => setCollapsed((c) => !c)}
-          aria-expanded={!collapsed}
+          className="expand-table-btn"
+          onClick={() => setCollapsed(false)}
+          aria-expanded={false}
         >
-          {collapsed ? 'Aç' : 'Gizle'}
+          <PanelLeftOpen size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span>Kat Planı</span>
+          <span className="expand-badge">{block.id}</span>
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <aside className="unit-table arch-card" aria-label="Blok ve kat seçici">
+      <div className="card-head">
+        <div>
+          <p className="mono-kicker">Kat Matrisi</p>
+          <h2>{block.name}</h2>
+        </div>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => setCollapsed(true)}
+          title="Paneli gizle"
+          aria-label="Kat matrisini gizle"
+          aria-expanded={true}
+        >
+          <PanelLeftClose size={15} strokeWidth={1.75} />
         </button>
       </div>
 
-      {!collapsed && (
-        <>
-          <div className="block-tabs" role="tablist" aria-label="Bloklar">
-            {project.blocks.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                role="tab"
-                aria-selected={b.id === activeBlockId}
-                className={b.id === activeBlockId ? 'is-active' : ''}
-                onClick={() => focusBlock(b.id)}
-              >
-                {b.id}
-              </button>
-            ))}
-          </div>
-          <p className="table-meta">
-            {block.name} · {block.floorCount} kat · {stats.available}/{stats.total} satılık
-          </p>
+      <div className="block-tabs" role="tablist" aria-label="Bloklar">
+        {project.blocks.map((b) => (
+          <button
+            key={b.id}
+            type="button"
+            role="tab"
+            aria-selected={b.id === activeBlockId}
+            className={b.id === activeBlockId ? 'is-active' : ''}
+            onClick={() => focusBlock(b.id)}
+          >
+            {b.id}
+          </button>
+        ))}
+      </div>
 
-          <div className="floor-grid" role="grid" aria-label={`${block.name} katları`}>
-            {rows.map(({ floor, units }) => (
-              <div key={floor} className="floor-row" role="row">
-                <span className="floor-name" role="rowheader">
-                  {floor === 0 ? 'Z' : floor}
-                </span>
-                {units.map((u) => {
-                  const dim = !matchesFilter(u, filter)
-                  const classes = [
-                    'unit-cell',
-                    `status-${u.status}`,
-                    dim ? 'is-dim' : '',
-                    u.id === selectedUnitId ? 'is-selected' : '',
-                    u.id === hoveredUnitId ? 'is-hovered' : '',
-                  ].join(' ')
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      role="gridcell"
-                      className={classes}
-                      title={`Daire ${u.number} · ${floorLabel(u.floor)} · ${u.layout} · ${STATUS_LABEL[u.status]}`}
-                      aria-label={`Daire ${u.number}, ${floorLabel(u.floor)}, ${u.layout}, ${STATUS_LABEL[u.status]}`}
-                      aria-pressed={u.id === selectedUnitId}
-                      onClick={() => selectUnit(u.id)}
-                      onMouseEnter={() => hoverUnit(u.id)}
-                      onMouseLeave={() => hoverUnit(null)}
-                    >
-                      {u.number}
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
+      <div className="table-stats">
+        <span>{block.floorCount} kat</span>
+        <span className="stat-sep" aria-hidden="true">
+          ·
+        </span>
+        <span className="stat-avail">{stats.available} satılık</span>
+        <span className="stat-sep" aria-hidden="true">
+          ·
+        </span>
+        <span>{stats.reserved} opsiyon</span>
+      </div>
+
+      <div className="floor-grid" role="grid" aria-label={`${block.name} katları`}>
+        {rows.map(({ floor, units }) => (
+          <div key={floor} className="floor-row" role="row">
+            <span className="floor-name" role="rowheader">
+              {floor === 0 ? 'Z' : floor}
+            </span>
+            {units.map((u) => {
+              const dim = !matchesFilter(u, filter)
+              const classes = [
+                'unit-cell',
+                `status-${u.status}`,
+                dim ? 'is-dim' : '',
+                u.id === selectedUnitId ? 'is-selected' : '',
+                u.id === hoveredUnitId ? 'is-hovered' : '',
+              ].join(' ')
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  role="gridcell"
+                  className={classes}
+                  title={`Daire ${u.number} · ${floorLabel(u.floor)} · ${u.layout} · ${STATUS_LABEL[u.status]}`}
+                  aria-label={`Daire ${u.number}, ${floorLabel(u.floor)}, ${u.layout}, ${STATUS_LABEL[u.status]}`}
+                  aria-pressed={u.id === selectedUnitId}
+                  onClick={() => selectUnit(u.id)}
+                  onMouseEnter={() => hoverUnit(u.id)}
+                  onMouseLeave={() => hoverUnit(null)}
+                >
+                  {u.number}
+                </button>
+              )
+            })}
           </div>
-        </>
-      )}
+        ))}
+      </div>
     </aside>
   )
 }

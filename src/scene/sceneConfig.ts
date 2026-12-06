@@ -24,28 +24,29 @@ export const BUILDING_DIMENSIONS = {
 export const BLOCK_WIDTH = BUILDING_DIMENSIONS.unitWidth * 2
 export const BLOCK_DEPTH = BUILDING_DIMENSIONS.unitDepth * 2 + BUILDING_DIMENSIONS.corridorDepth
 
+/** Mimari maket uyumlu durum renkleri (ACES Filmic altında dengeli doygunluk). */
 export const STATUS_COLOR: Record<UnitStatus, string> = {
-  available: '#57b884',
-  reserved: '#e6b447',
-  sold: '#cf686c',
+  available: '#4c9973',
+  reserved: '#d4a34a',
+  sold: '#b0696c',
 }
 
 export const SCENE_COLORS = {
-  background: '#e5ebf2',
-  ground: '#dce3da',
-  sitePad: '#ebeae4',
-  grass: '#b6cca2',
-  road: '#a4aab1',
-  plinth: '#d6d4cd',
-  slab: '#f5f4f0',
-  core: '#cfd3d8',
-  glass: '#4c6d8a',
-  railing: '#9bc4dc',
-  selected: '#2f7cf6',
+  background: '#ece8e0',
+  ground: '#e2dfd7',
+  sitePad: '#efece5',
+  grass: '#bcc9ad',
+  road: '#aba9a3',
+  plinth: '#d6d2c9',
+  slab: '#f7f5f0',
+  core: '#d2cfc7',
+  glass: '#3b5368',
+  railing: '#9eb8c9',
+  selected: '#2262e3',
   hoverTint: '#ffffff',
-  filteredOut: '#dfe3e8',
-  trunk: '#7a5c45',
-  foliage: '#6c985a',
+  filteredOut: '#dfdCD5',
+  trunk: '#755c47',
+  foliage: '#6e8c60',
 } as const
 
 export const CAMERA_OVERVIEW = {

@@ -4,7 +4,7 @@ import type { UnitId } from '../domain/types'
 import { parseUnitQuery } from '../domain/units'
 import { useSimulatorStore } from '../store/useSimulatorStore'
 
-const DEFAULT_PROJECT_ID = 'bi-yasam-evleri'
+const DEFAULT_PROJECT_ID = 'vadi-rezidans'
 const UNIT_PARAM = 'daire'
 
 /** Projeyi repository'den yükler; URL'deki ?daire=D-20 parametresini seçime uygular. */

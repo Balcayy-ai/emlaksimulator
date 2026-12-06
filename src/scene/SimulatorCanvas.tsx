@@ -39,10 +39,11 @@ function LabelProjector() {
 function Lighting() {
   return (
     <>
-      <hemisphereLight args={['#f6f9ff', '#c6cfc0', 0.65]} />
+      <hemisphereLight args={['#fffaf0', '#c8c5ba', 0.68]} />
       <directionalLight
-        position={[60, 90, 45]}
-        intensity={2.3}
+        position={[64, 92, 48]}
+        intensity={2.35}
+        color="#fff8ee"
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-70}

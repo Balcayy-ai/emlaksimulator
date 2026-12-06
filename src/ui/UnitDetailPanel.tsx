@@ -1,12 +1,15 @@
+import { BedDouble, Check, Compass, DoorOpen, Layers, Link2, Maximize2, Sun, X } from 'lucide-react'
 import { useState } from 'react'
 import { shareUrlFor } from '../app/hooks'
 import { FACING_LABEL, formatPrice, STATUS_LABEL } from '../domain/filters'
-import { floorLabel, unitLabel } from '../domain/units'
+import { floorLabel } from '../domain/units'
 import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
 
 export function UnitDetailPanel() {
   const unit = useSelectedUnit()
   const selectUnit = useSimulatorStore((s) => s.selectUnit)
+  const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
+  const setCutaway = useSimulatorStore((s) => s.setCutaway)
   const [copied, setCopied] = useState(false)
 
   if (!unit) return null
@@ -21,49 +24,100 @@ export function UnitDetailPanel() {
     }
   }
 
-  const rows: Array<[string, string]> = [
-    ['Kat', floorLabel(unit.floor)],
-    ['Oda', unit.layout],
-    ['Brüt / Net', `${unit.grossArea} m² / ${unit.netArea} m²`],
-    ['Cephe', FACING_LABEL[unit.facing]],
-    ['Balkon', unit.hasBalcony ? 'Var' : unit.floor === 0 ? 'Yok (bahçe katı)' : 'Yok'],
-  ]
+  const pricePerSqm = Math.round(unit.price / unit.grossArea)
+  const balconyText = unit.hasBalcony ? 'Geniş Balkon' : unit.floor === 0 ? 'Bahçe Katı' : 'Fransız Balkon'
 
   return (
-    <aside className="detail panel" aria-label="Daire detayı" aria-live="polite">
-      <div className="panel-head">
+    <aside className="detail arch-card" aria-label="Daire detayı" aria-live="polite">
+      <div className="card-head">
         <div>
-          <p className="eyebrow">Seçili daire</p>
-          <h2>{unitLabel(unit)}</h2>
+          <p className="mono-kicker">
+            {unit.blockId} Blok · {floorLabel(unit.floor)}
+          </p>
+          <div className="detail-title-row">
+            <h2>Daire {unit.number}</h2>
+            <span className={`status-pill status-${unit.status}`}>
+              <i className={`dot dot-${unit.status}`} aria-hidden="true" />
+              {STATUS_LABEL[unit.status]}
+            </span>
+          </div>
         </div>
-        <button type="button" className="ghost-btn" onClick={() => selectUnit(null)} aria-label="Kapat">
-          ✕
+        <button type="button" className="icon-btn" onClick={() => selectUnit(null)} aria-label="Kapat">
+          <X size={16} strokeWidth={1.75} />
         </button>
       </div>
 
-      <span className={`status-badge status-${unit.status}`}>{STATUS_LABEL[unit.status]}</span>
+      <div className="spec-grid">
+        <div className="spec-tile">
+          <span className="spec-label">
+            <BedDouble size={13} strokeWidth={1.75} aria-hidden="true" /> Oda Tipi
+          </span>
+          <strong>{unit.layout}</strong>
+        </div>
+        <div className="spec-tile">
+          <span className="spec-label">
+            <Maximize2 size={13} strokeWidth={1.75} aria-hidden="true" /> Brüt / Net
+          </span>
+          <strong>
+            {unit.grossArea} / {unit.netArea} m²
+          </strong>
+        </div>
+        <div className="spec-tile">
+          <span className="spec-label">
+            <Compass size={13} strokeWidth={1.75} aria-hidden="true" /> Cephe
+          </span>
+          <strong>{FACING_LABEL[unit.facing]}</strong>
+        </div>
+        <div className="spec-tile">
+          <span className="spec-label">
+            <Sun size={13} strokeWidth={1.75} aria-hidden="true" /> Dış Alan
+          </span>
+          <strong>{balconyText}</strong>
+        </div>
+      </div>
 
-      <dl className="detail-list">
-        {rows.map(([k, v]) => (
-          <div key={k}>
-            <dt>{k}</dt>
-            <dd>{v}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <div className="price">
-        <span>Liste fiyatı</span>
-        <strong>{unit.status === 'sold' ? '—' : formatPrice(unit.price)}</strong>
+      <div className="price-box">
+        <div>
+          <span className="price-label">Liste Fiyatı</span>
+          <strong className="price-value">
+            {unit.status === 'sold' ? 'Satışı Tamamlandı' : formatPrice(unit.price)}
+          </strong>
+        </div>
+        {unit.status !== 'sold' && <span className="price-sqm">{formatPrice(pricePerSqm)} / m²</span>}
       </div>
 
       <div className="detail-actions">
-        <button type="button" className="primary-btn" disabled title="Bir sonraki aşamada">
-          İç Gezinti · yakında
+        <button type="button" className="primary-cta" disabled title="Faz 3'te aktif olacak">
+          <DoorOpen size={15} strokeWidth={1.75} aria-hidden="true" />
+          <span>Daire İçini Keşfet</span>
+          <span className="cta-tag">Faz 3</span>
         </button>
-        <button type="button" className="secondary-btn" onClick={copyLink}>
-          {copied ? 'Link kopyalandı ✓' : 'Paylaşım linki'}
-        </button>
+
+        <div className="detail-secondary-row">
+          <button
+            type="button"
+            className={`secondary-cta ${cutawayEnabled ? 'is-active' : ''}`}
+            aria-pressed={cutawayEnabled}
+            onClick={() => setCutaway(!cutawayEnabled)}
+          >
+            <Layers size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Kat Kesiti</span>
+          </button>
+
+          <button type="button" className="secondary-cta" onClick={copyLink}>
+            {copied ? (
+              <>
+                <Check size={14} strokeWidth={2} aria-hidden="true" />
+                <span>Kopyalandı</span>
+              </>
+            ) : (
+              <>
+                <Link2 size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>Linki Paylaş</span>
+              </>
+            )}
+          </button>
+        </div>
       </div>
     </aside>
   )

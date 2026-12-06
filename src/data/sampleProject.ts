@@ -91,11 +91,11 @@ export function createSampleProject(seed = 2026): Project {
   }
 
   return {
-    id: 'bi-yasam-evleri',
-    name: 'Bi Yaşam Evleri',
-    developer: 'Bi Gayrimenkul',
-    location: 'Örnek Mah. · İstanbul',
-    deliveryDate: '2027-09',
+    id: 'vadi-rezidans',
+    name: 'Vadi Rezidans',
+    developer: 'Vadi Mimari',
+    location: 'Çayyolu · Ankara',
+    deliveryDate: 'Eylül 2027',
     currency: 'TRY',
     blocks,
     units,

@@ -2,7 +2,16 @@ import { Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
 import type { Block } from '../domain/types'
 import { blockLocalToWorld, blockWorldCenter, unitLocalCenter, unitViewDirection } from './layout'
-import { slabMeshName, unitIdFromMeshName, unitMeshName } from './meshNames'
+import {
+  coreBlockFromMeshName,
+  exactBalconyNodeId,
+  exactUnitNodeId,
+  roofBlockFromMeshName,
+  slabInfoFromMeshName,
+  slabMeshName,
+  unitIdFromMeshName,
+  unitMeshName,
+} from './meshNames'
 
 const block: Block = {
   id: 'D',
@@ -63,7 +72,14 @@ describe('Blender isimlendirme sözleşmesi', () => {
     expect(unitIdFromMeshName('Cube')).toBeNull()
   })
 
-  it('döşeme adı', () => {
+  it('döşeme, çatı ve çekirdek adlarını çözümler', () => {
     expect(slabMeshName('C', 0)).toBe('SLAB_C_00')
+    expect(slabInfoFromMeshName('SLAB_D_05')).toEqual({ blockId: 'D', floor: 5 })
+    expect(roofBlockFromMeshName('ROOF_B')).toBe('B')
+    expect(coreBlockFromMeshName('CORE_A')).toBe('A')
+    expect(exactUnitNodeId('UNIT_D_020')).toBe('D-20')
+    expect(exactUnitNodeId('UNIT_D_020_1')).toBeNull()
+    expect(unitIdFromMeshName('UNIT_D_020_1')).toBe('D-20')
+    expect(exactBalconyNodeId('BALCONY_C_014')).toBe('C-14')
   })
 })

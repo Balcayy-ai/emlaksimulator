@@ -8,6 +8,9 @@ export type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 /** İleride 'interior' (daire içi gezinti) eklenecek. */
 export type ViewMode = 'exterior'
 
+/** Sahne gün saati / aydınlatma modu. */
+export type LightingMode = 'day' | 'golden' | 'evening'
+
 interface SimulatorState {
   loadState: LoadState
   loadError: string | null
@@ -15,6 +18,7 @@ interface SimulatorState {
   unitsById: Map<UnitId, Unit>
 
   viewMode: ViewMode
+  lightingMode: LightingMode
   /** Tabloda açık olan / kameranın odaklandığı blok. */
   activeBlockId: string | null
   hoveredUnitId: UnitId | null
@@ -33,6 +37,7 @@ interface SimulatorState {
   selectUnit: (id: UnitId | null) => void
   focusBlock: (blockId: string) => void
   setCutaway: (enabled: boolean) => void
+  setLightingMode: (mode: LightingMode) => void
   setFilter: (patch: Partial<UnitFilter>) => void
   resetFilter: () => void
   requestOverview: () => void
@@ -44,6 +49,7 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
   project: null,
   unitsById: new Map(),
   viewMode: 'exterior',
+  lightingMode: 'day',
   activeBlockId: null,
   hoveredUnitId: null,
   selectedUnitId: null,
@@ -85,6 +91,7 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
     }))
   },
   setCutaway: (enabled) => set({ cutawayEnabled: enabled }),
+  setLightingMode: (lightingMode) => set({ lightingMode }),
   setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
   resetFilter: () => set({ filter: EMPTY_FILTER }),
   requestOverview: () => set((s) => ({ selectedUnitId: null, overviewRequest: s.overviewRequest + 1 })),

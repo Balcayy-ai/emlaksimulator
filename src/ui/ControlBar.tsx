@@ -1,11 +1,16 @@
-import { Compass, Layers, RotateCcw } from 'lucide-react'
+import { Compass, Layers, Moon, RotateCcw, Sun, Sunset } from 'lucide-react'
 import { useMemo } from 'react'
 import { isFilterActive, matchesFilter, STATUS_LABEL } from '../domain/filters'
 import type { RoomLayout, UnitStatus } from '../domain/types'
-import { useSimulatorStore } from '../store/useSimulatorStore'
+import { type LightingMode, useSimulatorStore } from '../store/useSimulatorStore'
 
 const STATUSES: UnitStatus[] = ['available', 'reserved', 'sold']
 const LAYOUTS: RoomLayout[] = ['1+1', '2+1', '3+1']
+const LIGHTING_MODES: Array<{ id: LightingMode; label: string }> = [
+  { id: 'day', label: 'Gündüz ışığı' },
+  { id: 'golden', label: 'Gün batımı' },
+  { id: 'evening', label: 'Akşam aydınlatması' },
+]
 
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((v) => v !== value) : [...list, value]
@@ -22,6 +27,8 @@ export function ControlBar() {
   const resetFilter = useSimulatorStore((s) => s.resetFilter)
   const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
   const setCutaway = useSimulatorStore((s) => s.setCutaway)
+  const lightingMode = useSimulatorStore((s) => s.lightingMode)
+  const setLightingMode = useSimulatorStore((s) => s.setLightingMode)
   const requestOverview = useSimulatorStore((s) => s.requestOverview)
 
   const filterActive = isFilterActive(filter)
@@ -81,6 +88,30 @@ export function ControlBar() {
             </button>
           </>
         )}
+
+        <span className="dock-sep" aria-hidden="true" />
+
+        <div className="dock-group" role="group" aria-label="Gün saati aydınlatması">
+          {LIGHTING_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`dock-icon-toggle ${lightingMode === m.id ? 'is-on' : ''}`}
+              aria-pressed={lightingMode === m.id}
+              title={m.label}
+              aria-label={m.label}
+              onClick={() => setLightingMode(m.id)}
+            >
+              {m.id === 'day' ? (
+                <Sun size={14} strokeWidth={1.8} />
+              ) : m.id === 'golden' ? (
+                <Sunset size={14} strokeWidth={1.8} />
+              ) : (
+                <Moon size={14} strokeWidth={1.8} />
+              )}
+            </button>
+          ))}
+        </div>
 
         <span className="dock-sep" aria-hidden="true" />
 

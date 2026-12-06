@@ -795,6 +795,30 @@ p {
     background-color 150ms ease;
 }
 
+.dock-icon-toggle {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.dock-icon-toggle:active {
+  transform: scale(0.94);
+}
+
+.dock-icon-toggle.is-on {
+  background: #fff;
+  color: var(--ink);
+}
+
 .dock-icon-btn:active {
   transform: scale(0.95);
 }
@@ -1095,7 +1119,7 @@ p {
 
 .block-label.is-active {
   background: var(--ink);
-  border-color: var(--ink);
+  border-color: rgba(255, 255, 255, 0.38);
   color: #fff;
 }
 
@@ -1159,6 +1183,16 @@ p {
 
   .dock-icon-btn:hover {
     background: rgba(255, 255, 255, 0.16);
+  }
+
+  .dock-icon-toggle:hover {
+    background: rgba(255, 255, 255, 0.1);
+    color: #fff;
+  }
+
+  .dock-icon-toggle.is-on:hover {
+    background: #fff;
+    color: var(--ink);
   }
 
   .cmd-block-pill:hover {

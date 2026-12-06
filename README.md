@@ -14,6 +14,7 @@ npm run dev
 Doğrulama komutları:
 
 ```bash
+npm run build:glb   # Blender 5.3 ile .blend ve public/models/vadi-rezidans.glb üretir
 npm run typecheck   # TypeScript tip kontrolü
 npm run lint        # oxlint statik analiz
 npm test            # Vitest birim testleri
@@ -46,7 +47,7 @@ docs/
 
 ## Yol Haritası
 
-1. **Faz 1 (Tamamlandı):** Yazılım mimarisi, domain modeli, prosedürel Three.js sahnesi, daire seçimi, kat kesiti ve UI.
-2. **Faz 2 (Sıradaki):** Blender Python betikleri ile mimari detayların (cephe, doğrama, çevre) ve aydınlatmanın hazırlanması; `.glb` olarak dışa aktarılıp `BlockModel` yerine bağlanması ([docs/BLENDER_CONTRACT.md](docs/BLENDER_CONTRACT.md)).
-3. **Faz 3:** Seçilen dairenin içine giriş (`viewMode: 'interior'`), 2D/3D kat planı ve oda gezintisi.
-4. **Faz 4:** `ProjectRepository` arayüzünün `SupabaseProjectRepository` ile gerçeklenerek `bigayrimenkul.tr` sistemine bağlanması.
+1. **Faz 1 (Tamamlandı):** Yazılım mimarisi, domain modeli, prosedürel Three.js sahnesi, daire seçimi, kat kesiti ve 21st.dev tarzı mimari sunum arayüzü (`⌘K` arama + yüzen dock).
+2. **Faz 2 (Tamamlandı):** Blender 5.3 Python üretim betiği (`scripts/blender/build_site.py`), mimari detaylar (doğramalar, ahşap cephe çıtaları, cam balkonlar, çatı pergolaları, havuzlu sosyal avlu, ön bulvar, otopark, araçlar, peyzaj, çevre mahalle kütleleri), `.blend` + `.glb` dışa aktarımı ve Gündüz / Gün Batımı / Akşam dinamik aydınlatması.
+3. **Faz 3 (Sıradaki):** Seçilen dairenin içine giriş (`viewMode: 'interior'`), 2D/3D kat planı ve oda gezintisi.
+4. **Faz 4:** `ProjectRepository` arayüzünün `SupabaseProjectRepository` ile gerçeklenerek canlı satış verilerine bağlanması.

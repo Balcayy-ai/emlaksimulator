@@ -12,7 +12,7 @@ describe('useSimulatorStore', () => {
       activeBlockId: null,
       hoveredUnitId: null,
       selectedUnitId: null,
-      cutawayEnabled: true,
+      cutawayEnabled: false,
       blockFocusRequest: 0,
       overviewRequest: 0,
     })
@@ -40,13 +40,14 @@ describe('useSimulatorStore', () => {
     expect(state.blockFocusRequest).toBe(1)
   })
 
-  it('visibleFloorCountFor kat kesitini yalnızca seçili bloğa uygular', () => {
+  it('visibleFloorCountFor varsayılan olarak tüm katları korur, kat kesiti açılınca yalnızca seçili bloğu keser', () => {
     useSimulatorStore.getState().selectUnit('D-20') // 4. kat
+    // Varsayılan (cutawayEnabled: false): bina tam kalır
+    expect(visibleFloorCountFor(useSimulatorStore.getState(), 'D', 12)).toBe(12)
+
+    useSimulatorStore.getState().setCutaway(true)
     const s = useSimulatorStore.getState()
     expect(visibleFloorCountFor(s, 'D', 12)).toBe(5) // 0..4. kat görünür
     expect(visibleFloorCountFor(s, 'A', 8)).toBe(8) // diğer bloklar tam
-
-    useSimulatorStore.getState().setCutaway(false)
-    expect(visibleFloorCountFor(useSimulatorStore.getState(), 'D', 12)).toBe(12)
   })
 })

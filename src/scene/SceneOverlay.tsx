@@ -5,7 +5,7 @@ import type { Block, Unit } from '../domain/types'
 import { findBlock, floorLabel, unitLabel } from '../domain/units'
 import { useHoveredUnit, useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
 import { registerProjectedLabel, unregisterProjectedLabel } from './labelRegistry'
-import { blockHeight, blockLocalToWorld, unitWorldCenter } from './layout'
+import { blockHeight, blockLocalToWorld, unitFacadeAnchor } from './layout'
 import { BUILDING_DIMENSIONS as D } from './sceneConfig'
 
 function ProjectedItem({
@@ -40,8 +40,8 @@ function useUnitAnchor(unit: Unit | null): [number, number, number] | null {
     if (!unit || !project) return null
     const block = findBlock(project, unit.blockId)
     if (!block) return null
-    const v = unitWorldCenter(block, unit, new Vector3())
-    return [v.x, v.y + D.floorHeight * 0.9, v.z]
+    const v = unitFacadeAnchor(block, unit, new Vector3())
+    return [v.x, v.y, v.z]
   }, [unit, project])
 }
 

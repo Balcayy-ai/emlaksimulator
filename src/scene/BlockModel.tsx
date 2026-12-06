@@ -1,3 +1,4 @@
+import { Edges } from '@react-three/drei'
 import type { ThreeEvent } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, type InstancedMesh, Matrix4 } from 'three'
@@ -156,6 +157,10 @@ export function BlockModel({ block, units }: BlockModelProps) {
   const bodyHandlers = makeHandlers(visibleUnits)
   const balconyHandlers = makeHandlers(visibleBalconies)
   const coreHeight = visibleFloors * D.floorHeight
+  const selectedUnitInBlock = useMemo(
+    () => (selectedUnitId ? visibleUnits.find((u) => u.id === selectedUnitId) ?? null : null),
+    [selectedUnitId, visibleUnits],
+  )
 
   return (
     <group
@@ -245,6 +250,20 @@ export function BlockModel({ block, units }: BlockModelProps) {
             />
           </instancedMesh>
         </>
+      )}
+
+      {/* Seçili daire vurgusu (bina tam dururken kat içinde net ayrım için) */}
+      {selectedUnitInBlock && (
+        <mesh position={unitLocalCenter(selectedUnitInBlock.floor, selectedUnitInBlock.slot)}>
+          <boxGeometry args={[D.unitWidth + 0.08, unitHeight() + 0.08, D.unitDepth + 0.08]} />
+          <meshBasicMaterial
+            color={SCENE_COLORS.selected}
+            transparent
+            opacity={0.18}
+            depthWrite={false}
+          />
+          <Edges scale={1.005} color="#ffffff" lineWidth={2} />
+        </mesh>
       )}
 
       {/* Çekirdek: koridor + merdiven/asansör kulesi */}

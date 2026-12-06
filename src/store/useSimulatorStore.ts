@@ -19,7 +19,7 @@ interface SimulatorState {
   activeBlockId: string | null
   hoveredUnitId: UnitId | null
   selectedUnitId: UnitId | null
-  /** Seçili dairenin üstündeki katları gizle (kat kesiti). */
+  /** Seçili dairenin üstündeki katları gizle (isteğe bağlı kat kesiti, varsayılan kapalı). */
   cutawayEnabled: boolean
   filter: UnitFilter
   /** Artan sayaçlar: aynı hedefe tekrar odaklanabilmeyi sağlar. */
@@ -47,7 +47,7 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
   activeBlockId: null,
   hoveredUnitId: null,
   selectedUnitId: null,
-  cutawayEnabled: true,
+  cutawayEnabled: false,
   filter: EMPTY_FILTER,
   blockFocusRequest: 0,
   overviewRequest: 0,

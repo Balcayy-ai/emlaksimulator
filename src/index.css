@@ -520,7 +520,6 @@ p {
   font-weight: 700;
   font-size: 13px;
   white-space: nowrap;
-  transform: translateY(-30px);
   box-shadow: 0 6px 16px rgba(47, 124, 246, 0.45);
 }
 

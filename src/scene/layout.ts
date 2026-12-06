@@ -67,6 +67,22 @@ export function unitWorldCenter(block: Block, unit: Pick<Unit, 'floor' | 'slot'>
   return blockLocalToWorld(block, unitLocalCenter(unit.floor, unit.slot), out)
 }
 
+/**
+ * Daire etiketi (pin/tooltip) için dış cephe önü dünya konumu.
+ * Bina tam dururken bir üst katın içine gömülmeden doğrudan dairenin cephesinde görünür.
+ */
+export function unitFacadeAnchor(
+  block: Block,
+  unit: Pick<Unit, 'floor' | 'slot' | 'hasBalcony'>,
+  out: Vector3,
+): Vector3 {
+  const [x, y] = unitLocalCenter(unit.floor, unit.slot)
+  const front = SLOT_GEOMETRY[unit.slot].front
+  const offset = unit.hasBalcony ? D.balconyDepth + 0.8 : 1.0
+  const z = facadeLocalZ(unit.slot) + front * offset
+  return blockLocalToWorld(block, [x, y, z], out)
+}
+
 /** Bloğun görsel orta noktası (blok odaklama kamerası için). */
 export function blockWorldCenter(block: Block, out: Vector3): Vector3 {
   return out.set(block.position.x, blockHeight(block) * 0.48, block.position.z)

@@ -1,23 +1,42 @@
 import { BedDouble, Check, CloudMoon, Compass, DoorOpen, Layers, Link2, Maximize2, Sun, X } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import { Vector3 } from 'three'
 import { shareUrlFor } from '../app/hooks'
 import { FACING_LABEL, formatPrice, STATUS_LABEL } from '../domain/filters'
-import { floorLabel } from '../domain/units'
-import { SLOT_GEOMETRY } from '../scene/layout'
-import { evaluateUnitSunlight, formatClock } from '../scene/solar'
+import { findBlock, floorLabel } from '../domain/units'
+import { SLOT_GEOMETRY, unitFacadeAnchor } from '../scene/layout'
+import { evaluateUnitSunlight, formatClock, SEASON_MAP } from '../scene/solar'
 import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
 
 export function UnitDetailPanel() {
   const unit = useSelectedUnit()
   const selectUnit = useSimulatorStore((s) => s.selectUnit)
+  const project = useSimulatorStore((s) => s.project)
   const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
   const setCutaway = useSimulatorStore((s) => s.setCutaway)
   const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
+  const season = useSimulatorStore((s) => s.season)
   const [copied, setCopied] = useState(false)
+
+  const facadeOrigin = useMemo<[number, number, number] | null>(() => {
+    if (!unit || !project) return null
+    const block = findBlock(project, unit.blockId)
+    if (!block) return null
+    const v = unitFacadeAnchor(block, unit, new Vector3())
+    return [v.x, v.y, v.z]
+  }, [unit, project])
 
   if (!unit) return null
 
-  const sunlight = evaluateUnitSunlight(unit.facing, SLOT_GEOMETRY[unit.slot].side, timeOfDay)
+  const sunlight = evaluateUnitSunlight(
+    unit.facing,
+    SLOT_GEOMETRY[unit.slot].side,
+    timeOfDay,
+    season,
+    project && facadeOrigin
+      ? { unitWorldOrigin: facadeOrigin, ownBlockId: unit.blockId, blocks: project.blocks }
+      : undefined,
+  )
 
   const copyLink = async () => {
     try {
@@ -89,7 +108,9 @@ export function UnitDetailPanel() {
           <strong>
             {sunlight.statusText} · <span>{formatClock(timeOfDay)}</span>
           </strong>
-          <span>{sunlight.sunWindow}</span>
+          <span>
+            {SEASON_MAP[season].label} ({SEASON_MAP[season].dateLabel}) · {sunlight.sunWindow}
+          </span>
         </div>
       </div>
 

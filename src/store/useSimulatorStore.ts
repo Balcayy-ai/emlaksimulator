@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { EMPTY_FILTER, type UnitFilter } from '../domain/filters'
 import type { Project, Unit, UnitId } from '../domain/types'
 import { indexUnits } from '../domain/units'
+import type { SolarSeason } from '../scene/solar'
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 
@@ -15,8 +16,12 @@ interface SimulatorState {
   unitsById: Map<UnitId, Unit>
 
   viewMode: ViewMode
-  /** Simüle edilen gün saati (0..24, örn. 13.0 = 13:00). */
+  /** Simüle edilen gün saati (0..24, örn. 12.8 = 12:48). */
   timeOfDay: number
+  /** Mevsimsel güneş eğimi (Yaz / Bahar / Kış). */
+  season: SolarSeason
+  /** Gökyüzünde 3D güneş yayı ve pusula halkası görünsün mü? */
+  showSunPath: boolean
   /** 1 dakikada 24 saatlik zaman döngüsü oynatılıyor mu? */
   cyclePlaying: boolean
   /** Tabloda açık olan / kameranın odaklandığı blok. */
@@ -38,6 +43,8 @@ interface SimulatorState {
   focusBlock: (blockId: string) => void
   setCutaway: (enabled: boolean) => void
   setTimeOfDay: (hour: number) => void
+  setSeason: (season: SolarSeason) => void
+  setShowSunPath: (show: boolean) => void
   advanceTimeOfDay: (deltaHours: number) => void
   setCyclePlaying: (playing: boolean) => void
   toggleCyclePlaying: () => void
@@ -52,7 +59,9 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
   project: null,
   unitsById: new Map(),
   viewMode: 'exterior',
-  timeOfDay: 13.0,
+  timeOfDay: 12.8,
+  season: 'summer',
+  showSunPath: false,
   cyclePlaying: false,
   activeBlockId: null,
   hoveredUnitId: null,
@@ -99,6 +108,8 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
     const wrapped = ((hour % 24) + 24) % 24
     set({ timeOfDay: wrapped })
   },
+  setSeason: (season) => set({ season }),
+  setShowSunPath: (showSunPath) => set({ showSunPath }),
   advanceTimeOfDay: (deltaHours) =>
     set((s) => ({ timeOfDay: (((s.timeOfDay + deltaHours) % 24) + 24) % 24 })),
   setCyclePlaying: (cyclePlaying) => set({ cyclePlaying }),

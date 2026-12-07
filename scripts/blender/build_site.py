@@ -181,10 +181,25 @@ def build_materials() -> Dict[str, bpy.types.Material]:
         ),
         # Çevre mahalle yapıları
         "Mat_ContextBuilding": make_pbr_material("Mat_ContextBuilding", (0.85, 0.83, 0.79, 1.0), roughness=0.88),
-        "Mat_ContextRoof": make_pbr_material("Mat_ContextRoof", (0.77, 0.75, 0.71, 1.0), roughness=0.90),
-        "Mat_ContextWindow": make_pbr_material("Mat_ContextWindow", (0.58, 0.62, 0.66, 1.0), roughness=0.38, metallic=0.18),
+        "Mat_ContextBuildingAlt": make_pbr_material("Mat_ContextBuildingAlt", (0.78, 0.76, 0.73, 1.0), roughness=0.86),
+        "Mat_ContextRoof": make_pbr_material("Mat_ContextRoof", (0.76, 0.74, 0.70, 1.0), roughness=0.90),
+        "Mat_VillaRoof": make_pbr_material("Mat_VillaRoof", (0.48, 0.34, 0.28, 1.0), roughness=0.78),
+        "Mat_ValleyHill": make_pbr_material("Mat_ValleyHill", (0.74, 0.75, 0.67, 1.0), roughness=0.96),
+        "Mat_ContextWindow": make_pbr_material("Mat_ContextWindow", (0.50, 0.56, 0.62, 1.0), roughness=0.32, metallic=0.25),
         "Mat_ContextLitWindow": make_pbr_material(
             "Mat_ContextLitWindow", (0.62, 0.64, 0.66, 1.0), roughness=0.36, emission=(1.0, 0.80, 0.48), emission_strength=0.0
+        ),
+        "Mat_CafeGlow": make_pbr_material(
+            "Mat_CafeGlow", (1.0, 0.90, 0.72, 1.0), roughness=0.35, emission=(1.0, 0.80, 0.46), emission_strength=0.2
+        ),
+        "Mat_TrafficRed": make_pbr_material(
+            "Mat_TrafficRed", (0.95, 0.16, 0.14, 1.0), roughness=0.2, emission=(1.0, 0.15, 0.12), emission_strength=2.2
+        ),
+        "Mat_TrafficGreen": make_pbr_material(
+            "Mat_TrafficGreen", (0.14, 0.88, 0.42, 1.0), roughness=0.2, emission=(0.15, 0.95, 0.45), emission_strength=2.2
+        ),
+        "Mat_Fountain": make_pbr_material(
+            "Mat_Fountain", (0.82, 0.95, 0.99, 1.0), roughness=0.12, metallic=0.05, alpha=0.68
         ),
         # Araçlar
         "Mat_CarLight": make_pbr_material("Mat_CarLight", (0.86, 0.85, 0.82, 1.0), roughness=0.28, metallic=0.28),
@@ -509,12 +524,13 @@ def build_balcony_mesh(
 
 
 def build_slab_mesh(mesh_name: str, mats: Dict[str, bpy.types.Material]) -> bpy.types.Mesh:
-    """Çift kademeli traverten kat döşeme bandı + koyu gölge derzi."""
+    """Pahlı (beveled) traverten kat döşeme bandı + koyu gölge derzi — eğik güneşte keskin kenar parıltısı verir."""
     bm = bmesh.new()
     sw = BLOCK_WIDTH + D["slabOverhang"] * 2.0
     sd = BLOCK_DEPTH + D["slabOverhang"] * 2.0
     st = D["slabThickness"]
     add_box_t(bm, 0.0, 0.02, 0.0, sw, st - 0.05, sd, mat_idx=0)
+    bmesh.ops.bevel(bm, geom=list(bm.edges), offset=0.035, segments=1, affect="EDGES")
     # Alt çıkıntılı ince koyu gölge derzi
     add_box_t(bm, 0.0, -st / 2.0 + 0.03, 0.0, sw - 0.16, 0.06, sd - 0.16, mat_idx=1)
     return build_mesh_data(mesh_name, bm, [mats["Mat_Slab"], mats["Mat_SlabTrim"]])
@@ -729,10 +745,17 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
     add_box_t(bm_pool, 0.0, 0.14, -9.6, 7.6, 0.24, 3.8, mat_idx=0)
     add_box_t(bm_pool, 0.0, 0.21, -9.6, 6.4, 0.14, 2.8, mat_idx=1)
 
-    # Su altı havuz ışıkları (akşam turkuaz parlar!)
+    # Su altı havuz ışıkları (akşam turkuaz parlar!) + orta ahşap köprü + dekoratif fıskiye jetleri
     for lz in (-5.2, -1.5, 2.2):
         add_box_t(bm_pool, -4.45, 0.24, lz, 0.12, 0.10, 0.65, mat_idx=6)
         add_box_t(bm_pool, 4.45, 0.24, lz, 0.12, 0.10, 0.65, mat_idx=6)
+    # Ana havuz ile çocuk havuzu arası ahşap yaya köprüsü
+    add_box_t(bm_pool, 0.0, 0.34, -7.75, 10.2, 0.16, 1.35, mat_idx=2)
+    add_box_t(bm_pool, 0.0, 0.92, -8.36, 9.6, 0.06, 0.06, mat_idx=3)
+    add_box_t(bm_pool, 0.0, 0.92, -7.14, 9.6, 0.06, 0.06, mat_idx=3)
+    # Havuz içi 3 ince fıskiye su sütunu
+    for fz in (-3.6, -1.5, 0.6):
+        add_cylinder_t(bm_pool, 0.0, 0.85, fz, 0.08, 0.18, 1.15, segments=6, mat_idx=7)
 
     # Ahşap güneşlenme deck (doğu & batı)
     add_box_t(bm_pool, -7.2, 0.12, -3.5, 3.8, 0.16, 17.6, mat_idx=2)
@@ -775,6 +798,7 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
             mats["Mat_LampGlow"],
             mats["Mat_Fabric"],
             mats["Mat_PoolLight"],
+            mats["Mat_Fountain"],
         ],
         col,
         uv_scale=0.35,
@@ -800,11 +824,15 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
     add_box_t(bm_roads, -51.4, 0.08, -4.0, 2.3, 0.14, 106.0, mat_idx=2)
     add_box_t(bm_roads, 51.4, 0.08, -4.0, 2.3, 0.14, 106.0, mat_idx=2)
 
-    # Şerit çizgileri & yaya geçidi
+    # Şerit çizgileri, orta refüj adası, yaya geçitleri
+    for mx_seg in [(-125.0, 118.0), (-33.0, 42.0), (33.0, 42.0), (125.0, 118.0)]:
+        cx_m, len_m = mx_seg
+        add_box_t(bm_roads, cx_m, 0.12, 53.0, len_m, 0.20, 1.55, mat_idx=2)
     for x in range(-190, 195, 10):
-        if -10 <= x <= 10:
+        if -10 <= x <= 10 or abs(abs(x) - 58) < 9:
             continue
-        add_box_t(bm_roads, float(x), 0.036, 53.0, 4.8, 0.015, 0.22, mat_idx=1)
+        add_box_t(bm_roads, float(x), 0.036, 49.4, 4.4, 0.015, 0.18, mat_idx=1)
+        add_box_t(bm_roads, float(x), 0.036, 56.6, 4.4, 0.015, 0.18, mat_idx=1)
     for z in range(-130, 135, 12):
         if 44 <= z <= 63 or -66 <= z <= -54:
             continue
@@ -812,6 +840,11 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
         add_box_t(bm_roads, 58.0, 0.036, float(z), 0.20, 0.015, 4.6, mat_idx=1)
     for i in range(6):
         add_box_t(bm_roads, -5.0 + i * 2.0, 0.038, 47.4, 0.9, 0.015, 3.2, mat_idx=1)
+    # Doğu ve batı kavşak yaya geçitleri
+    for side_x in (-58.0, 58.0):
+        for i in range(5):
+            add_box_t(bm_roads, side_x - 3.6 + i * 1.8, 0.038, 44.0, 0.75, 0.015, 2.8, mat_idx=1)
+            add_box_t(bm_roads, side_x - 3.6 + i * 1.8, 0.038, 62.0, 0.75, 0.015, 2.8, mat_idx=1)
 
     finalize_mesh(
         "SITE_ROADS_AND_PARKING",
@@ -988,41 +1021,172 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
         col,
     )
 
-    # 8) Çevre Mahalle Bağlam Yapıları (çatı mekanik kütleleri + akşam sıcak ışıklı pencereler)
+    # 8) Çevre Mahalle Bağlam Yapıları (3 farklı mimari tip: teraslı konut, bulvar ofisi, park villaları)
     bm_ctx = bmesh.new()
-    context_buildings: List[Tuple[float, float, float, float, int]] = [
-        (-74, 80, 22, 16, 5), (-40, 82, 24, 15, 6), (-8, 80, 20, 16, 4),
-        (24, 82, 24, 16, 6), (56, 80, 20, 15, 5), (90, 84, 24, 18, 7),
-        (-58, 112, 26, 18, 7), (-18, 114, 24, 16, 5), (26, 114, 28, 18, 8), (72, 116, 22, 18, 6),
-        (-86, -12, 20, 18, 6), (-86, -42, 22, 16, 7), (-84, -84, 24, 18, 5),
-        (-122, 24, 22, 20, 6), (-122, -16, 24, 20, 8), (-120, -52, 22, 18, 7),
-        (86, -50, 22, 16, 6), (86, -84, 24, 18, 7),
-        (134, 20, 22, 20, 7), (134, -14, 24, 18, 8), (134, -48, 22, 18, 6),
-        (-46, -84, 24, 16, 6), (-14, -86, 22, 18, 8), (20, -84, 24, 16, 7), (52, -86, 20, 18, 5),
-        (-34, -118, 26, 18, 7), (12, -120, 28, 18, 9), (58, -118, 24, 18, 6),
+    # (x, z, w, d, floors, style: 'res' | 'office' | 'villa')
+    context_buildings: List[Tuple[float, float, float, float, int, str]] = [
+        # Ön bulvar karşı cephesi (bulvar ticari/ofis + teraslı rezidanslar)
+        (-80, 82, 22, 16, 5, "res"), (-44, 82, 24, 15, 6, "office"), (44, 82, 22, 15, 6, "office"),
+        (82, 82, 24, 16, 5, "res"), (116, 84, 22, 16, 5, "res"),
+        (-62, 114, 26, 18, 7, "res"), (-22, 114, 24, 16, 6, "res"), (24, 114, 28, 18, 8, "res"), (72, 116, 22, 18, 6, "res"),
+        # Batı komşu parseller
+        (-86, -12, 20, 18, 6, "res"), (-86, -42, 22, 16, 7, "office"), (-84, -84, 24, 18, 5, "res"),
+        (-124, 24, 22, 20, 6, "res"), (-124, -16, 24, 20, 8, "res"), (-122, -52, 22, 18, 7, "res"),
+        # Doğu park çevresi butik villalar + kuzeydoğu blokları
+        (86, -50, 22, 16, 6, "res"), (86, -84, 24, 18, 7, "res"),
+        (134, 26, 14, 12, 2, "villa"), (134, 4, 14, 12, 2, "villa"), (134, -18, 14, 12, 2, "villa"),
+        (134, -44, 22, 18, 5, "res"),
+        # Kuzey arka mahalle
+        (-46, -84, 24, 16, 6, "res"), (-14, -86, 22, 18, 8, "office"), (20, -84, 24, 16, 7, "res"), (52, -86, 20, 18, 5, "res"),
+        (-34, -118, 26, 18, 7, "res"), (12, -120, 28, 18, 9, "res"), (58, -118, 24, 18, 6, "res"),
     ]
 
-    for idx_b, (cx, cz, cw, cd, cfloors) in enumerate(context_buildings):
+    for idx_b, (cx, cz, cw, cd, cfloors, style) in enumerate(context_buildings):
         ch = cfloors * 3.0
-        add_box_t(bm_ctx, cx, ch / 2.0, cz, cw, ch, cd, mat_idx=0)
-        add_box_t(bm_ctx, cx, ch + 0.35, cz, cw + 0.32, 0.72, cd + 0.32, mat_idx=1)
-        # Çatı teknik kutusu
-        add_box_t(bm_ctx, cx + cw * 0.16, ch + 1.4, cz - cd * 0.12, 4.4, 1.8, 3.6, mat_idx=1)
-        # Kat pencere bantları (bir kısmı akşam hafifçe parlar)
+        body_m = 0 if idx_b % 2 == 0 else 1
+        add_box_t(bm_ctx, cx, ch / 2.0, cz, cw, ch, cd, mat_idx=body_m)
+
+        if style == "villa":
+            # Kırma kiremit çatı efekti (kademeli piramit)
+            add_box_t(bm_ctx, cx, ch + 0.55, cz, cw + 0.8, 0.9, cd + 0.8, mat_idx=4)
+            add_box_t(bm_ctx, cx, ch + 1.35, cz, cw * 0.65, 0.75, cd * 0.65, mat_idx=4)
+            add_box_t(bm_ctx, cx, ch + 1.95, cz, cw * 0.30, 0.55, cd * 0.30, mat_idx=4)
+        else:
+            # Parapet + kademeli çatı çekme katı + mekanik kutu
+            add_box_t(bm_ctx, cx, ch + 0.35, cz, cw + 0.32, 0.72, cd + 0.32, mat_idx=2)
+            if cfloors >= 6:
+                add_box_t(bm_ctx, cx, ch + 1.65, cz, cw * 0.58, 2.2, cd * 0.54, mat_idx=body_m)
+                add_box_t(bm_ctx, cx, ch + 2.85, cz, cw * 0.60, 0.25, cd * 0.56, mat_idx=2)
+            else:
+                add_box_t(bm_ctx, cx + cw * 0.16, ch + 1.4, cz - cd * 0.12, 4.4, 1.8, 3.6, mat_idx=2)
+
+        win_h = 1.45 if style == "office" else 1.05
+        win_w_ratio = 0.86 if style == "office" else 0.74
         for fl in range(1, cfloors):
             fy = fl * 3.0 - 1.1
             lit_front = (idx_b * 3 + fl * 5) % 4 == 0
             lit_back = (idx_b * 7 + fl * 3) % 4 == 0
-            add_box_t(bm_ctx, cx, fy, cz + cd / 2.0 + 0.03, cw * 0.76, 1.05, 0.06, mat_idx=3 if lit_front else 2)
-            add_box_t(bm_ctx, cx, fy, cz - cd / 2.0 - 0.03, cw * 0.76, 1.05, 0.06, mat_idx=3 if lit_back else 2)
+            add_box_t(bm_ctx, cx, fy, cz + cd / 2.0 + 0.03, cw * win_w_ratio, win_h, 0.06, mat_idx=5 if lit_front else 3)
+            add_box_t(bm_ctx, cx, fy, cz - cd / 2.0 - 0.03, cw * win_w_ratio, win_h, 0.06, mat_idx=5 if lit_back else 3)
 
     finalize_mesh(
         "SITE_CONTEXT_CITY",
         bm_ctx,
-        [mats["Mat_ContextBuilding"], mats["Mat_ContextRoof"], mats["Mat_ContextWindow"], mats["Mat_ContextLitWindow"]],
+        [
+            mats["Mat_ContextBuilding"],
+            mats["Mat_ContextBuildingAlt"],
+            mats["Mat_ContextRoof"],
+            mats["Mat_ContextWindow"],
+            mats["Mat_VillaRoof"],
+            mats["Mat_ContextLitWindow"],
+        ],
         col,
         uv_scale=0.12,
     )
+
+    # 9) Bulvar Karşısı Butik Kafe/Ticari Pavyonlar, Otobüs Durağı, Trafik Işıkları, Park Kamelyası & Basketbol Potası
+    bm_urban = bmesh.new()
+    # İki adet 2 katlı cam cepheli butik kafe/mağaza pavyonu (ön bulvar karşısı, x=-14 ve x=16, z=74)
+    for px in (-14.0, 16.0):
+        add_box_t(bm_urban, px, 3.2, 74.0, 22.0, 6.4, 11.0, mat_idx=0)
+        add_box_t(bm_urban, px, 6.65, 74.0, 22.6, 0.5, 11.6, mat_idx=1)
+        # Zemin kat geniş vitrin + sıcak kafe iç ışığı + ahşap tente
+        add_box_t(bm_urban, px, 1.75, 68.42, 18.6, 3.1, 0.10, mat_idx=2)
+        add_box_t(bm_urban, px, 1.75, 68.58, 18.0, 2.8, 0.08, mat_idx=3)
+        add_box_t(bm_urban, px, 3.55, 67.4, 19.8, 0.16, 2.2, mat_idx=4)
+        # Üst kat pencere şeridi
+        add_box_t(bm_urban, px, 5.0, 68.44, 18.4, 1.4, 0.08, mat_idx=2)
+        # Kafe önü açık hava masaları ve şemsiyeler
+        for mx in (-6.0, 0.0, 6.0):
+            add_cylinder_t(bm_urban, px + mx, 1.35, 65.5, 0.04, 0.04, 2.4, segments=6, mat_idx=1)
+            add_cylinder_t(bm_urban, px + mx, 2.45, 65.5, 1.25, 0.08, 0.36, segments=8, mat_idx=5)
+
+    # Modern cam otobüs durağı (z=61.8, x=-28)
+    add_box_t(bm_urban, -28.0, 1.45, 62.2, 5.2, 2.6, 0.10, mat_idx=2)
+    add_box_t(bm_urban, -28.0, 2.82, 61.5, 5.6, 0.14, 1.8, mat_idx=1)
+    add_box_t(bm_urban, -28.0, 0.52, 61.8, 3.6, 0.12, 0.55, mat_idx=4)
+
+    # Doğu ve batı kavşak trafik ışığı direkleri
+    for ix, iz, green_on in [(-52.2, 45.8, True), (52.2, 60.4, False), (-52.2, 60.4, False), (52.2, 45.8, True)]:
+        add_cylinder_t(bm_urban, ix, 2.7, iz, 0.10, 0.08, 5.4, segments=6, mat_idx=1)
+        add_box_t(bm_urban, ix, 5.2, iz, 0.34, 1.05, 0.34, mat_idx=1)
+        add_box_t(bm_urban, ix, 5.45, iz + (0.18 if iz < 53 else -0.18), 0.18, 0.18, 0.06, mat_idx=6 if not green_on else 1)
+        add_box_t(bm_urban, ix, 4.95, iz + (0.18 if iz < 53 else -0.18), 0.18, 0.18, 0.06, mat_idx=7 if green_on else 1)
+
+    # Doğu mahalle parkı ahşap kameriye + banklar
+    for gx_p in (93.2, 98.8):
+        for gz_p in (-6.8, -1.2):
+            add_box_t(bm_urban, gx_p, 1.5, gz_p, 0.18, 3.0, 0.18, mat_idx=1)
+    add_box_t(bm_urban, 96.0, 3.12, -4.0, 6.6, 0.22, 6.6, mat_idx=4)
+    add_box_t(bm_urban, 96.0, 0.10, -4.0, 6.8, 0.18, 6.8, mat_idx=4)
+
+    # Batı spor sahası basketbol potası + oyun kulesi
+    add_cylinder_t(bm_urban, -44.2, 1.85, -3.0, 0.09, 0.08, 3.6, segments=6, mat_idx=1)
+    add_box_t(bm_urban, -43.6, 3.35, -3.0, 0.10, 1.05, 1.65, mat_idx=5)
+    add_box_t(bm_urban, -43.25, 3.05, -3.0, 0.45, 0.06, 0.45, mat_idx=6)
+
+    # Orta refüj budanmış çalı şeritleri
+    for mx_seg in [(-125.0, 114.0), (-33.0, 38.0), (33.0, 38.0), (125.0, 114.0)]:
+        add_box_t(bm_urban, mx_seg[0], 0.50, 53.0, mx_seg[1], 0.56, 0.85, mat_idx=8)
+
+    finalize_mesh(
+        "SITE_URBAN_STREETSCAPE",
+        bm_urban,
+        [
+            mats["Mat_ContextBuilding"],
+            mats["Mat_Mullion"],
+            mats["Mat_WindowGlass"],
+            mats["Mat_CafeGlow"],
+            mats["Mat_TimberDeck"],
+            mats["Mat_Fabric"],
+            mats["Mat_TrafficRed"],
+            mats["Mat_TrafficGreen"],
+            mats["Mat_Hedge"],
+        ],
+        col,
+    )
+
+    # 10) Çevre Vadi Topografyası (r > 148m dışında yumuşak yükselen doğal Ankara tepeleri)
+    bm_hills = bmesh.new()
+    grid_n = 48
+    extent = 330.0
+    step = (extent * 2.0) / grid_n
+    verts_grid: List[List[bmesh.types.BMVert]] = []
+    for iz in range(grid_n + 1):
+        row: List[bmesh.types.BMVert] = []
+        tz = -extent + iz * step
+        for ix in range(grid_n + 1):
+            tx = -extent + ix * step
+            dist = math.hypot(tx, tz)
+            if dist <= 148.0:
+                ty = -0.35
+            else:
+                blend = min(1.0, (dist - 148.0) / 115.0)
+                smooth_b = blend * blend * (3.0 - 2.0 * blend)
+                wave = (
+                    math.sin(tx * 0.017 + 0.6) * math.cos(tz * 0.015 - 0.4) * 14.0
+                    + math.sin((tx + tz) * 0.026) * 6.5
+                    + math.cos((tx - tz) * 0.032) * 4.0
+                    + 13.5
+                )
+                ty = -0.35 + max(0.0, wave) * smooth_b
+            row.append(bm_hills.verts.new(t2b(tx, ty, tz)))
+        verts_grid.append(row)
+
+    bm_hills.verts.ensure_lookup_table()
+    for iz in range(grid_n):
+        for ix in range(grid_n):
+            v00 = verts_grid[iz][ix]
+            v10 = verts_grid[iz][ix + 1]
+            v11 = verts_grid[iz + 1][ix + 1]
+            v01 = verts_grid[iz + 1][ix]
+            # Sadece iç düz bölgenin dışındaki (veya kenarındaki) yüzeyleri oluştur
+            if v00.co.z > -0.34 or v10.co.z > -0.34 or v11.co.z > -0.34 or v01.co.z > -0.34:
+                f = bm_hills.faces.new((v00, v10, v11, v01))
+                f.smooth = True
+                f.material_index = 0
+
+    finalize_mesh("SITE_VALLEY_TERRAIN", bm_hills, [mats["Mat_ValleyHill"]], col, uv_scale=0.04)
 
 
 def setup_blender_lighting_and_camera(col: bpy.types.Collection) -> None:

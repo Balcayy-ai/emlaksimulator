@@ -16,7 +16,7 @@ import {
   unitIdFromMeshName,
 } from './meshNames'
 import { BUILDING_DIMENSIONS as D, SCENE_COLORS } from './sceneConfig'
-import { evaluateSolarState } from './solar'
+import { evaluateSolarState, type SolarSeason } from './solar'
 import { createProceduralTextures, type ProceduralTextureSet } from './textures'
 
 export const DEFAULT_GLB_PATH = '/models/vadi-rezidans.glb'
@@ -36,12 +36,14 @@ const NO_CAST_MATS = new Set([
   'Mat_PoolWater',
   'Mat_PoolLight',
   'Mat_BalconyLight',
+  'Mat_Fountain',
   'Mat_RoadStripe',
   'Mat_Ground',
   'Mat_SitePad',
   'Mat_Paving',
   'Mat_Grass',
   'Mat_ParkGrass',
+  'Mat_ValleyHill',
   'Mat_Asphalt',
   'Mat_PlayCourt',
 ])
@@ -77,6 +79,7 @@ interface IndexedScene {
   poolLightMats: MeshStandardMaterial[]
   poolWaterMats: MeshStandardMaterial[]
   contextLitMats: MeshStandardMaterial[]
+  cafeGlowMats: MeshStandardMaterial[]
   headlightMats: MeshStandardMaterial[]
   taillightMats: MeshStandardMaterial[]
   clonedMaterials: MeshStandardMaterial[]
@@ -101,7 +104,8 @@ function applyMicroPbrTexture(mat: MeshStandardMaterial, textures: ProceduralTex
     n.startsWith('Mat_Core') ||
     n.startsWith('Mat_WallStone') ||
     n.startsWith('Mat_StoneSill') ||
-    n.startsWith('Mat_ContextBuilding')
+    n.startsWith('Mat_ContextBuilding') ||
+    n.startsWith('Mat_ContextBuildingAlt')
   ) {
     mat.bumpMap = textures.plasterBump
     mat.bumpScale = 0.045
@@ -120,7 +124,7 @@ function applyMicroPbrTexture(mat: MeshStandardMaterial, textures: ProceduralTex
   } else if (n.startsWith('Mat_Asphalt')) {
     mat.bumpMap = textures.asphaltBump
     mat.bumpScale = 0.075
-  } else if (n.startsWith('Mat_Grass') || n.startsWith('Mat_ParkGrass')) {
+  } else if (n.startsWith('Mat_Grass') || n.startsWith('Mat_ParkGrass') || n.startsWith('Mat_ValleyHill')) {
     mat.bumpMap = textures.grassBump
     mat.bumpScale = 0.09
   } else if (n.startsWith('Mat_PoolWater')) {
@@ -145,6 +149,7 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
   const poolLightMats: MeshStandardMaterial[] = []
   const poolWaterMats: MeshStandardMaterial[] = []
   const contextLitMats: MeshStandardMaterial[] = []
+  const cafeGlowMats: MeshStandardMaterial[] = []
   const headlightMats: MeshStandardMaterial[] = []
   const taillightMats: MeshStandardMaterial[] = []
   const clonedMaterials: MeshStandardMaterial[] = []
@@ -232,10 +237,10 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
       return
     }
 
-    if (mName.startsWith('Mat_BalconyGlass')) {
+    if (mName.startsWith('Mat_BalconyGlass') || mName.startsWith('Mat_Fountain')) {
       const clone = getSharedClone(mat)
       clone.transparent = true
-      clone.opacity = 0.34
+      clone.opacity = mName.startsWith('Mat_Fountain') ? 0.65 : 0.34
       clone.depthWrite = false
       obj.material = clone
     } else if (mName.startsWith('Mat_LampGlow')) {
@@ -250,6 +255,8 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
       obj.material = getSharedClone(mat, poolWaterMats)
     } else if (mName.startsWith('Mat_ContextLitWindow')) {
       obj.material = getSharedClone(mat, contextLitMats)
+    } else if (mName.startsWith('Mat_CafeGlow')) {
+      obj.material = getSharedClone(mat, cafeGlowMats)
     } else if (mName.startsWith('Mat_CarHeadlight')) {
       obj.material = getSharedClone(mat, headlightMats)
     } else if (mName.startsWith('Mat_CarTaillight')) {
@@ -273,6 +280,7 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
     poolLightMats,
     poolWaterMats,
     contextLitMats,
+    cafeGlowMats,
     headlightMats,
     taillightMats,
     clonedMaterials,
@@ -346,23 +354,23 @@ function applyStructureAndSelection(
 function applySolarEmissives(
   indexed: IndexedScene,
   hour: number,
+  season: SolarSeason,
   selectedUnitId: UnitId | null,
 ): void {
-  const solar = evaluateSolarState(hour)
+  const solar = evaluateSolarState(hour, season)
   const gFactor = solar.interiorGlowFactor
   const lFactor = solar.exteriorLampFactor
 
-  // Daire pencere ışıkları: alacakaranlıkta kademeli olarak organik biçimde yanar
   for (const [id, binding] of indexed.units) {
     const isSelected = id === selectedUnitId
     let intensity: number
     if (isSelected) {
-      intensity = 0.18 + gFactor * 1.45
+      intensity = 0.16 + gFactor * 1.65
     } else if (gFactor <= 0.01) {
       intensity = 0
     } else {
       const localRamp = Math.max(0, Math.min(1, (gFactor - binding.duskThreshold) / (1 - binding.duskThreshold)))
-      intensity = localRamp * binding.nightBrightness
+      intensity = localRamp * binding.nightBrightness * 1.18
     }
     for (const gm of binding.glassMats) {
       gm.emissive.copy(warmEmissive)
@@ -370,38 +378,41 @@ function applySolarEmissives(
     }
   }
 
-  // Sokak lambaları, lobi, balkon alt spotları, su altı havuz ışıkları, çevre binalar & araç farları
   for (const m of indexed.lampMats) {
     m.emissive.copy(warmEmissive)
-    m.emissiveIntensity = 0.15 + lFactor * 4.2
+    m.emissiveIntensity = 0.12 + lFactor * 4.6
   }
   for (const m of indexed.lobbyMats) {
     m.emissive.copy(warmEmissive)
-    m.emissiveIntensity = 0.35 + lFactor * 2.2
+    m.emissiveIntensity = 0.35 + lFactor * 2.6
   }
   for (const m of indexed.balconyLightMats) {
     m.emissive.copy(warmEmissive)
-    m.emissiveIntensity = lFactor * 2.4
+    m.emissiveIntensity = lFactor * 2.8
   }
   for (const m of indexed.poolLightMats) {
     m.emissive.copy(poolEmissive)
-    m.emissiveIntensity = 0.15 + lFactor * 3.6
+    m.emissiveIntensity = 0.15 + lFactor * 4.2
   }
   for (const m of indexed.poolWaterMats) {
     m.emissive.copy(poolEmissive)
-    m.emissiveIntensity = lFactor * 0.28
+    m.emissiveIntensity = lFactor * 0.32
   }
   for (const m of indexed.contextLitMats) {
     m.emissive.copy(warmEmissive)
-    m.emissiveIntensity = gFactor * 0.65
+    m.emissiveIntensity = gFactor * 0.85
+  }
+  for (const m of indexed.cafeGlowMats) {
+    m.emissive.copy(warmEmissive)
+    m.emissiveIntensity = 0.2 + lFactor * 2.4
   }
   for (const m of indexed.headlightMats) {
     m.emissive.copy(headlightEmissive)
-    m.emissiveIntensity = lFactor * 3.5
+    m.emissiveIntensity = lFactor * 4.0
   }
   for (const m of indexed.taillightMats) {
     m.emissive.copy(taillightEmissive)
-    m.emissiveIntensity = lFactor * 3.2
+    m.emissiveIntensity = lFactor * 3.6
   }
 }
 
@@ -453,6 +464,7 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSce
   const filter = useSimulatorStore((s) => s.filter)
   const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
   const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
+  const season = useSimulatorStore((s) => s.season)
   const hoverUnit = useSimulatorStore((s) => s.hoverUnit)
   const selectUnit = useSimulatorStore((s) => s.selectUnit)
 
@@ -469,15 +481,16 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSce
   }, [indexed, project, selectedUnitId, hoveredUnitId, filter, cutawayEnabled])
 
   useLayoutEffect(() => {
-    applySolarEmissives(indexed, timeOfDay, selectedUnitId)
-  }, [indexed, timeOfDay, selectedUnitId])
+    applySolarEmissives(indexed, timeOfDay, season, selectedUnitId)
+  }, [indexed, timeOfDay, season, selectedUnitId])
 
   // Havuz suyu dalga kaydırması + zaman döngüsü açıkken anlık akıcı pencere/lamba geçişi
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.1)
     advanceWaterRipples(indexed, dt)
-    if (useSimulatorStore.getState().cyclePlaying) {
-      applySolarEmissives(indexed, liveHourRef.current, useSimulatorStore.getState().selectedUnitId)
+    const st = useSimulatorStore.getState()
+    if (st.cyclePlaying) {
+      applySolarEmissives(indexed, liveHourRef.current, st.season, st.selectedUnitId)
     }
   })
 

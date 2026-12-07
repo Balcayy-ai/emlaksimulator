@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc -b --noEmit",
-    "build:glb": "blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_site.py -- --glb public/models/vadi-rezidans.glb --blend blender/vadi_rezidans.blend"
+    "build:glb": "blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_site.py -- --glb public/models/vadi-rezidans.glb --blend blender/vadi_rezidans.blend",
+    "build:interiors": "blender --background --factory-startup --python-exit-code 1 --python scripts/blender/build_interiors.py -- --glb public/models/interior-kit.glb --blend blender/vadi_interior_kit.blend"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

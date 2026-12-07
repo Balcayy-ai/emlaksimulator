@@ -1,10 +1,23 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { MeshStandardMaterial, PointLight } from 'three'
-import { facingToRotationY, type FloorMaterialType, getFloorPlanForLayout, type WallSpec } from '../domain/floorPlans'
+import {
+  facingToRotationY,
+  type FloorMaterialType,
+  getFloorPlanForLayout,
+  type RoomSpec,
+  type WallSpec,
+} from '../domain/floorPlans'
 import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
-import { createInteriorPalette, SHARED_INTERIOR_GEOM, syncInteriorPaletteLighting } from './interiorAssets'
-import { FurnitureItem } from './InteriorFurniture'
+import {
+  createInteriorPalette,
+  loadFlowInteriorTextures,
+  type PreparedInteriorKit,
+  SHARED_INTERIOR_GEOM,
+  syncInteriorPaletteLighting,
+  syncKitEmissives,
+} from './interiorAssets'
+import { BlenderFurnitureLayer } from './InteriorFurniture'
 import { evaluateSolarState } from './solar'
 import { createInteriorTextures } from './textures'
 
@@ -12,12 +25,12 @@ interface WallBoxPiece {
   key: string
   pos: [number, number, number]
   size: [number, number, number]
-  kind: 'wall' | 'frame' | 'glass' | 'door_frame' | 'cap'
+  kind: 'wall' | 'baseboard' | 'frame' | 'glass' | 'door_frame' | 'cap'
 }
 
 /**
  * Bir duvarı üzerindeki pencere/kapı boşluklarına göre gerçek 3D duvar parçalarına,
- * söve/lento kirişlerine ve antrasit cam doğramalara ayırır.
+ * süpürgelik (baseboard) profillerine, söve/lento kirişlerine ve antrasit cam doğramalara ayırır.
  */
 function buildWallPieces(wall: WallSpec, ceilingH: number, index: number): {
   cx: number
@@ -54,6 +67,15 @@ function buildWallPieces(wall: WallSpec, ceilingH: number, index: number): {
       size: [w, h, t],
       kind: 'wall',
     })
+    // Zemin hizasındaki duvarlara mimari süpürgelik (9.5 cm) ekle
+    if (yBottom < 0.02 && h > 0.25 && w > 0.16) {
+      pieces.push({
+        key: `w${index}-bb-${tag}`,
+        pos: [lx, 0.048, 0],
+        size: [w, 0.095, t + 0.022],
+        kind: 'baseboard',
+      })
+    }
   }
 
   let cursor = 0
@@ -121,38 +143,80 @@ function syncInteriorPointLights(
   if (l3) l3.intensity = 1.0 + lampIntensity * 10
 }
 
+/**
+ * Yürürken oda değiştiğinde yalnızca bu küçük zemin halkaları güncellenir;
+ * duvarlar ve Blender mobilyaları yeniden çizilmez (sıfır oda geçiş drop'u).
+ */
+const RoomTeleportRings = memo(function RoomTeleportRings({ rooms }: { rooms: RoomSpec[] }) {
+  const activeRoomId = useSimulatorStore((s) => s.activeRoomId)
+  const interiorCameraMode = useSimulatorStore((s) => s.interiorCameraMode)
+  const selectRoom = useSimulatorStore((s) => s.selectRoom)
+
+  return (
+    <>
+      {rooms.map((room) => {
+        const isCurrent = room.id === activeRoomId
+        return (
+          <mesh
+            key={`ring-${room.id}`}
+            position={[room.viewFrom[0], 0.022, room.viewFrom[1]]}
+            rotation={[-Math.PI / 2, 0, 0]}
+            geometry={SHARED_INTERIOR_GEOM.ring}
+            onClick={(e) => {
+              e.stopPropagation()
+              selectRoom(room.id, interiorCameraMode === 'walk')
+            }}
+          >
+            <meshBasicMaterial
+              color={isCurrent ? '#2262e3' : '#ffffff'}
+              transparent
+              opacity={isCurrent ? 0.85 : 0.45}
+            />
+          </mesh>
+        )
+      })}
+    </>
+  )
+})
+
 interface InteriorSceneProps {
   liveHourRef: React.MutableRefObject<number>
 }
 
 /**
- * Faz 3 (Optimize): Yalnızca seçilen tek daire için lazy olarak kurulan 3D iç mekân sahnesi.
- * Paylaşımlı birim geometriler + havuzlanmış PBR materyaller + imperatif güneş/lamba güncellemesi
- * sayesinde 24s döngüde sıfır React yeniden çizimi yapar.
+ * Faz 3.5: Blender 5.3 heykelsi mobilya kiti + Google Flow AI PBR dokuları & galeri tabloları.
+ * Yalnızca seçilen tek daire için talep üzerine kurulur; yürüyüş sırasında sıfır React yeniden çizimi yapar.
  */
 export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
   const unit = useSelectedUnit()
-  const activeRoomId = useSimulatorStore((s) => s.activeRoomId)
   const interiorCameraMode = useSimulatorStore((s) => s.interiorCameraMode)
   const selectRoom = useSimulatorStore((s) => s.selectRoom)
 
   const resources = useMemo(() => {
-    const textures = createInteriorTextures()
-    const palette = createInteriorPalette(textures)
-    return { textures, palette }
+    const procedural = createInteriorTextures()
+    const flow = loadFlowInteriorTextures()
+    const palette = createInteriorPalette(procedural, flow)
+    return { procedural, flow, palette }
   }, [])
 
   useEffect(() => {
     return () => {
       resources.palette.dispose()
-      resources.textures.dispose()
+      resources.flow.dispose()
+      resources.procedural.dispose()
     }
   }, [resources])
 
+  const kitRef = useRef<PreparedInteriorKit | null>(null)
   const l1Ref = useRef<PointLight>(null)
   const l2Ref = useRef<PointLight>(null)
   const l3Ref = useRef<PointLight>(null)
   const lastLightKey = useRef('')
+
+  const handleKitReady = useCallback((kit: PreparedInteriorKit | null) => {
+    kitRef.current = kit
+    lastLightKey.current = ''
+  }, [])
 
   // Güneş / akşam lamba parlaklığını React re-render tetiklemeden yalnızca değiştiğinde uygula.
   useFrame(() => {
@@ -164,6 +228,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
     const solar = evaluateSolarState(hour, st.season)
     syncInteriorPaletteLighting(resources.palette, solar.interiorGlowFactor, solar.isDaylight)
     syncInteriorPointLights(solar.interiorGlowFactor, l1Ref.current, l2Ref.current, l3Ref.current)
+    if (kitRef.current) syncKitEmissives(kitRef.current, solar.interiorGlowFactor)
   })
 
   const plan = useMemo(() => (unit ? getFloorPlanForLayout(unit.layout) : null), [unit])
@@ -171,17 +236,22 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
     () => (plan ? plan.walls.map((w, i) => buildWallPieces(w, plan.ceilingHeight, i)) : []),
     [plan],
   )
+  const visibleRooms = useMemo(() => {
+    if (!plan || !unit) return []
+    return unit.hasBalcony ? plan.rooms : plan.rooms.filter((r) => r.id !== 'balkon')
+  }, [plan, unit])
+  const visibleFurniture = useMemo(() => {
+    if (!plan || !unit) return []
+    return unit.hasBalcony ? plan.furniture : plan.furniture.filter((f) => f.kind !== 'balcony_lounge')
+  }, [plan, unit])
 
   if (!unit || !plan) return null
 
   const P = resources.palette
   const G = SHARED_INTERIOR_GEOM
   const rotY = facingToRotationY(unit.facing)
-  const visibleRooms = unit.hasBalcony ? plan.rooms : plan.rooms.filter((r) => r.id !== 'balkon')
-  const visibleFurniture = unit.hasBalcony
-    ? plan.furniture
-    : plan.furniture.filter((f) => f.kind !== 'balcony_lounge')
   const balconyRoom = unit.hasBalcony ? plan.rooms.find((r) => r.id === 'balkon') : null
+  const salonRoom = visibleRooms.find((r) => r.id === 'salon')
 
   const floorMaterialFor = (type: FloorMaterialType): MeshStandardMaterial => {
     if (type === 'oak') return P.oak
@@ -195,46 +265,32 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
       {/* Alt mimari podyum plakası */}
       <mesh position={[0, -0.22, 0]} scale={[plan.width + 0.8, 0.4, plan.depth + 0.8]} geometry={G.box} material={P.podium} receiveShadow />
 
-      {/* Odaların gerçek PBR döşemeleri (tıklanabilir) */}
-      {visibleRooms.map((room) => {
-        const isCurrent = room.id === activeRoomId
-        return (
-          <group key={room.id} position={[room.x, 0, room.z]}>
-            <mesh
-              position={[0, 0.005, 0]}
-              scale={[room.w, 0.02, room.d]}
-              geometry={G.box}
-              material={floorMaterialFor(room.floor)}
-              receiveShadow
-              onClick={(e) => {
-                e.stopPropagation()
-                selectRoom(room.id)
-              }}
-              onDoubleClick={(e) => {
-                e.stopPropagation()
-                selectRoom(room.id, true)
-              }}
-            />
+      {/* Odaların Google Flow balıksırtı meşe & Calacatta mermer PBR döşemeleri */}
+      {visibleRooms.map((room) => (
+        <mesh
+          key={room.id}
+          position={[room.x, 0.005, room.z]}
+          scale={[room.w, 0.02, room.d]}
+          geometry={G.box}
+          material={floorMaterialFor(room.floor)}
+          receiveShadow
+          onClick={
+            interiorCameraMode === 'dollhouse'
+              ? (e) => {
+                  e.stopPropagation()
+                  selectRoom(room.id)
+                }
+              : undefined
+          }
+          onDoubleClick={(e) => {
+            e.stopPropagation()
+            selectRoom(room.id, true)
+          }}
+        />
+      ))}
 
-            {/* Oda zemini ışınlanma halkası */}
-            <mesh
-              position={[room.viewFrom[0] - room.x, 0.022, room.viewFrom[1] - room.z]}
-              rotation={[-Math.PI / 2, 0, 0]}
-              geometry={G.ring}
-              onClick={(e) => {
-                e.stopPropagation()
-                selectRoom(room.id, interiorCameraMode === 'walk')
-              }}
-            >
-              <meshBasicMaterial
-                color={isCurrent ? '#2262e3' : '#ffffff'}
-                transparent
-                opacity={isCurrent ? 0.85 : 0.45}
-              />
-            </mesh>
-          </group>
-        )
-      })}
+      {/* Oda zemini ışınlanma halkaları (izole abonelik) */}
+      <RoomTeleportRings rooms={visibleRooms} />
 
       {/* Balkon cam korkuluğu ve antrasit küpeşte */}
       {balconyRoom && (
@@ -256,7 +312,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
         </group>
       )}
 
-      {/* Duvarlar, söveler, panoramik camlar ve kapı kasaları */}
+      {/* Duvarlar, süpürgelikler, söveler, panoramik camlar ve kapı kasaları */}
       {builtWalls.map((w, wi) => (
         <group key={wi} position={[w.cx, 0, w.cz]} rotation={[0, w.rotY, 0]}>
           {w.pieces.map((p) => {
@@ -272,6 +328,9 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
                   receiveShadow
                 />
               )
+            }
+            if (p.kind === 'baseboard') {
+              return <mesh key={p.key} position={p.pos} scale={p.size} geometry={G.box} material={P.baseboard} receiveShadow />
             }
             if (p.kind === 'frame') {
               return (
@@ -307,12 +366,10 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
         </group>
       ))}
 
-      {/* Mobilyalar (havuzlanmış geometri + materyal) */}
-      {visibleFurniture.map((item) => (
-        <FurnitureItem key={item.id} spec={item} palette={P} />
-      ))}
+      {/* Blender 5.3 Heykelsi Mobilyalar, Tül Perdeler ve Google Flow Galeri Tabloları */}
+      <BlenderFurnitureLayer items={visibleFurniture} flowTextures={resources.flow} onKitReady={handleKitReady} />
 
-      {/* 1. şahıs yürüyüş modunda gerçek tavan + gömme sıcak mimari tavan spotları */}
+      {/* 1. şahıs yürüyüş modunda gerçek tavan + salon gizli LED havuzu + tavan spotları */}
       {interiorCameraMode === 'walk' && (
         <group>
           <mesh
@@ -323,6 +380,15 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
             receiveShadow
             castShadow
           />
+          {/* Salon gizli ışık tavan bandı (cove LED) */}
+          {salonRoom && (
+            <group position={[salonRoom.x, plan.ceilingHeight - 0.04, salonRoom.z]}>
+              <mesh position={[0, 0, -(salonRoom.d / 2 - 0.55)]} scale={[salonRoom.w - 1.1, 0.024, 0.04]} geometry={G.box} material={P.coveLed} />
+              <mesh position={[0, 0, salonRoom.d / 2 - 0.55]} scale={[salonRoom.w - 1.1, 0.024, 0.04]} geometry={G.box} material={P.coveLed} />
+              <mesh position={[-(salonRoom.w / 2 - 0.55), 0, 0]} scale={[0.04, 0.024, salonRoom.d - 1.1]} geometry={G.box} material={P.coveLed} />
+              <mesh position={[salonRoom.w / 2 - 0.55, 0, 0]} scale={[0.04, 0.024, salonRoom.d - 1.1]} geometry={G.box} material={P.coveLed} />
+            </group>
+          )}
           {visibleRooms
             .filter((r) => r.id !== 'balkon')
             .map((room) => (

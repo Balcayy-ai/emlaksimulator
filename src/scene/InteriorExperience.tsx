@@ -1,11 +1,13 @@
 import { useThree } from '@react-three/fiber'
 import { useEffect } from 'react'
-import type { WebGLRenderer } from 'three'
+import type { Camera, Scene, WebGLRenderer } from 'three'
 import { useSimulatorStore } from '../store/useSimulatorStore'
 import { InteriorCameraRig } from './InteriorCameraRig'
 import { InteriorScene } from './InteriorScene'
 
-function invalidateShadowMap(gl: WebGLRenderer): void {
+function prepareInteriorFrame(gl: WebGLRenderer, scene: Scene, camera: Camera): void {
+  // İlk bakış dönüşünde ani shader derleme takılmasını önlemek için tüm programları önceden derle.
+  gl.compile(scene, camera)
   gl.shadowMap.needsUpdate = true
 }
 
@@ -15,18 +17,19 @@ interface InteriorExperienceProps {
 
 /**
  * Lazy-loaded (talep üzerine yüklenen) daire içi 3D paket girişi.
- * İlk kare + gölge haritası hazır olduğunda yükleme perdesini (interiorLoading) kapatır.
+ * Shader derleme + gölge haritası + ilk kare tamamlandığında yükleme perdesini kapatır.
  */
 export default function InteriorExperience({ liveHourRef }: InteriorExperienceProps) {
   const gl = useThree((s) => s.gl)
+  const scene = useThree((s) => s.scene)
+  const camera = useThree((s) => s.camera)
   const selectedUnitId = useSimulatorStore((s) => s.selectedUnitId)
   const setInteriorReady = useSimulatorStore((s) => s.setInteriorReady)
 
   useEffect(() => {
-    invalidateShadowMap(gl)
     let raf2 = 0
     const raf1 = requestAnimationFrame(() => {
-      invalidateShadowMap(gl)
+      prepareInteriorFrame(gl, scene, camera)
       raf2 = requestAnimationFrame(() => {
         setInteriorReady()
       })
@@ -35,7 +38,7 @@ export default function InteriorExperience({ liveHourRef }: InteriorExperiencePr
       cancelAnimationFrame(raf1)
       cancelAnimationFrame(raf2)
     }
-  }, [gl, selectedUnitId, setInteriorReady])
+  }, [gl, scene, camera, selectedUnitId, setInteriorReady])
 
   return (
     <>

@@ -66,12 +66,17 @@ export type FurnitureKind =
   | 'floor_lamp'
   | 'plant'
   | 'balcony_lounge'
+  | 'curtain'
+  | 'art_living'
+  | 'art_bedroom'
 
 export interface FurnitureSpec {
   id: string
   kind: FurnitureKind
   x: number
   z: number
+  /** Opsiyonel yerden yükseklik (metre, örn. duvar tablosu için 1.56). */
+  y?: number
   /** Y ekseni etrafında dönüş (radyan). */
   rotY: number
   scale?: number
@@ -201,6 +206,9 @@ const PLAN_1_PLUS_1: FloorPlanSpec = {
     { id: 'ward1', kind: 'wardrobe', x: 2.75, z: -0.78, rotY: 0 },
     { id: 'van1', kind: 'vanity', x: 2.75, z: -3.55, rotY: 0 },
     { id: 'shw1', kind: 'shower', x: 3.7, z: -1.85, rotY: 0 },
+    { id: 'cur1', kind: 'curtain', x: -1.8, z: 3.76, rotY: 0, scale: 0.92 },
+    { id: 'art1a', kind: 'art_living', x: -4.34, y: 1.56, z: -0.75, rotY: Math.PI / 2, scale: 0.84 },
+    { id: 'art1b', kind: 'art_bedroom', x: 4.34, y: 1.72, z: 1.5, rotY: -Math.PI / 2, scale: 0.78 },
   ],
 }
 
@@ -374,6 +382,10 @@ const PLAN_2_PLUS_1: FloorPlanSpec = {
     { id: 'van2', kind: 'vanity', x: -0.1, z: -3.85, rotY: 0, scale: 0.76 },
     { id: 'shw2', kind: 'shower', x: -0.1, z: -2.2, rotY: 0, scale: 0.74 },
     { id: 'bal2', kind: 'balcony_lounge', x: -2.2, z: 5.15, rotY: 0 },
+    { id: 'cur2a', kind: 'curtain', x: -2.38, z: 4.06, rotY: 0, scale: 1.02 },
+    { id: 'cur2b', kind: 'curtain', x: 3.05, z: 4.06, rotY: 0, scale: 0.68 },
+    { id: 'art2a', kind: 'art_living', x: -5.24, y: 1.56, z: -0.5, rotY: Math.PI / 2, scale: 0.88 },
+    { id: 'art2b', kind: 'art_bedroom', x: 5.24, y: 1.72, z: 2.1, rotY: -Math.PI / 2, scale: 0.8 },
   ],
 }
 
@@ -573,6 +585,10 @@ const PLAN_3_PLUS_1: FloorPlanSpec = {
     { id: 'van3', kind: 'vanity', x: -0.5, z: -4.2, rotY: 0, scale: 0.82 },
     { id: 'shw3', kind: 'shower', x: -0.5, z: -2.4, rotY: 0, scale: 0.82 },
     { id: 'bal3', kind: 'balcony_lounge', x: -2.6, z: 5.6, rotY: 0, scale: 1.1 },
+    { id: 'cur3a', kind: 'curtain', x: -2.75, z: 4.46, rotY: 0, scale: 1.14 },
+    { id: 'cur3b', kind: 'curtain', x: 3.48, z: 4.46, rotY: 0, scale: 0.76 },
+    { id: 'art3a', kind: 'art_living', x: -3.55, y: 1.58, z: -1.36, rotY: 0, scale: 0.94 },
+    { id: 'art3b', kind: 'art_bedroom', x: 0.56, y: 1.62, z: 2.55, rotY: Math.PI / 2, scale: 0.85 },
   ],
 }
 

@@ -9,6 +9,8 @@ import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
 const EYE_HEIGHT = 1.62
 const WALK_SPEED = 3.1
 const DAMPING = 5.2
+const LOOK_DAMPING = 22
+const MOVE_DAMPING = 14
 const DOLLHOUSE_FOV = 42
 const WALK_FOV = 58
 const EXTERIOR_FOV = 40
@@ -19,7 +21,7 @@ const tmpGoalPos = new Vector3()
 const tmpGoalTarget = new Vector3()
 const tmpForward = new Vector3()
 const tmpRight = new Vector3()
-const tmpNextPos = new Vector3()
+const tmpDesiredVel = new Vector3()
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -126,6 +128,7 @@ function computeWalkPose(
 }
 
 function clampLocalWalk(
+  prevLz: number,
   lx: number,
   lz: number,
   plan: FloorPlanSpec,
@@ -134,17 +137,22 @@ function clampLocalWalk(
   const margin = 0.38
   const halfW = plan.width / 2 - margin
   const minZ = -plan.depth / 2 + margin
-  let maxZ = plan.depth / 2 - margin
+  const interiorMaxZ = plan.depth / 2 - margin
 
   if (balconyRoom) {
     const bMinX = balconyRoom.x - balconyRoom.w / 2 + 0.3
     const bMaxX = balconyRoom.x + balconyRoom.w / 2 - 0.3
+    const bMaxZ = balconyRoom.z + balconyRoom.d / 2 - 0.34
+    // Balkondayken yanlara doğru yürürken ani geri sıçramayı önle
+    if (prevLz > interiorMaxZ + 0.02) {
+      return [MathUtils.clamp(lx, bMinX, bMaxX), MathUtils.clamp(lz, minZ, bMaxZ)]
+    }
     if (lx >= bMinX && lx <= bMaxX) {
-      maxZ = balconyRoom.z + balconyRoom.d / 2 - 0.34
+      return [MathUtils.clamp(lx, -halfW, halfW), MathUtils.clamp(lz, minZ, bMaxZ)]
     }
   }
 
-  return [MathUtils.clamp(lx, -halfW, halfW), MathUtils.clamp(lz, minZ, maxZ)]
+  return [MathUtils.clamp(lx, -halfW, halfW), MathUtils.clamp(lz, minZ, interiorMaxZ)]
 }
 
 function findRoomAtLocal(lx: number, lz: number, rooms: RoomSpec[]): RoomSpec | null {
@@ -177,10 +185,13 @@ export function InteriorCameraRig() {
   const lastAppliedUnitRef = useRef<string | null>(null)
   const prevModeRef = useRef(mode)
 
-  // 1. şahıs yürüyüş durumu
+  // 1. şahıs yürüyüş durumu (sönümlemeli yumuşak bakış ve ivmelenme)
   const walkPos = useRef(new Vector3(0, EYE_HEIGHT, 0))
+  const walkVel = useRef(new Vector3(0, 0, 0))
   const walkYaw = useRef(0)
   const walkPitch = useRef(-0.04)
+  const targetYaw = useRef(0)
+  const targetPitch = useRef(-0.04)
   const walkGoalPos = useRef(new Vector3(0, EYE_HEIGHT, 0))
   const walkGoalYaw = useRef(0)
   const walkGoalPitch = useRef(-0.04)
@@ -247,11 +258,15 @@ export function InteriorCameraRig() {
 
     if (isInitialEntry || modeChanged || prefersReducedMotion()) {
       walkPos.current.copy(walkGoalPos.current)
+      walkVel.current.set(0, 0, 0)
       walkYaw.current = pose.yaw
       walkPitch.current = pose.pitch
+      targetYaw.current = pose.yaw
+      targetPitch.current = pose.pitch
       applyWalkTransform(camera, pose.pos[0], pose.pos[1], pose.pos[2], pose.yaw, pose.pitch)
       animating.current = false
     } else {
+      walkVel.current.set(0, 0, 0)
       animating.current = true
     }
   }, [unit, plan, visibleRooms, mode, roomFocusRequest, camera])
@@ -317,9 +332,13 @@ export function InteriorCameraRig() {
       dragState.current.lastX = e.clientX
       dragState.current.lastY = e.clientY
       if (Math.abs(dx) + Math.abs(dy) > 0) {
-        animating.current = false
-        walkYaw.current += dx * 0.0042
-        walkPitch.current = MathUtils.clamp(walkPitch.current + dy * 0.0034, -MAX_PITCH, MAX_PITCH)
+        if (animating.current) {
+          targetYaw.current = walkYaw.current
+          targetPitch.current = walkPitch.current
+          animating.current = false
+        }
+        targetYaw.current += dx * 0.0042
+        targetPitch.current = MathUtils.clamp(targetPitch.current + dy * 0.0034, -MAX_PITCH, MAX_PITCH)
       }
     }
 
@@ -374,13 +393,19 @@ export function InteriorCameraRig() {
         p.copy(g)
         walkYaw.current = walkGoalYaw.current
         walkPitch.current = walkGoalPitch.current
+        targetYaw.current = walkGoalYaw.current
+        targetPitch.current = walkGoalPitch.current
         animating.current = false
       }
       applyWalkTransform(camera, p.x, p.y, p.z, walkYaw.current, walkPitch.current)
       return
     }
 
-    // WASD / Ok tuşlarıyla yürüyüş
+    // Yumuşak sönümlemeli bakış dönüşü (fare sürükleme takılmalarını sönümler)
+    walkYaw.current = MathUtils.damp(walkYaw.current, targetYaw.current, LOOK_DAMPING, dt)
+    walkPitch.current = MathUtils.damp(walkPitch.current, targetPitch.current, LOOK_DAMPING, dt)
+
+    // WASD / Ok tuşlarıyla yumuşak ivmelenmeli yürüyüş
     const keys = keysPressed.current
     const moveFwd =
       (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) -
@@ -389,28 +414,38 @@ export function InteriorCameraRig() {
       (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) -
       (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0)
 
+    tmpDesiredVel.set(0, 0, 0)
     if (moveFwd !== 0 || moveRight !== 0) {
       const sinY = Math.sin(walkYaw.current)
       const cosY = Math.cos(walkYaw.current)
       tmpForward.set(-sinY, 0, -cosY)
       tmpRight.set(cosY, 0, -sinY)
-      tmpNextPos
-        .set(0, 0, 0)
+      tmpDesiredVel
         .addScaledVector(tmpForward, moveFwd)
         .addScaledVector(tmpRight, moveRight)
-      if (tmpNextPos.lengthSq() > 0) {
-        tmpNextPos.normalize().multiplyScalar(WALK_SPEED * dt)
-        const wx = walkPos.current.x + tmpNextPos.x
-        const wz = walkPos.current.z + tmpNextPos.z
-        const rotY = facingToRotationY(unit.facing)
-        const [lx, lz] = worldToLocalXZ(wx, wz, rotY)
-        const [clx, clz] = clampLocalWalk(lx, lz, plan, balconyRoom)
-        const [nwx, nwz] = localToWorldXZ(clx, clz, rotY)
-        walkPos.current.set(nwx, EYE_HEIGHT, nwz)
-
-        const currentRoom = findRoomAtLocal(clx, clz, visibleRooms)
-        if (currentRoom) setActiveRoom(currentRoom.id)
+      if (tmpDesiredVel.lengthSq() > 0) {
+        tmpDesiredVel.normalize().multiplyScalar(WALK_SPEED)
       }
+    }
+
+    walkVel.current.set(
+      MathUtils.damp(walkVel.current.x, tmpDesiredVel.x, MOVE_DAMPING, dt),
+      0,
+      MathUtils.damp(walkVel.current.z, tmpDesiredVel.z, MOVE_DAMPING, dt),
+    )
+
+    if (walkVel.current.lengthSq() > 0.0001) {
+      const rotY = facingToRotationY(unit.facing)
+      const [, prevLz] = worldToLocalXZ(walkPos.current.x, walkPos.current.z, rotY)
+      const nextWx = walkPos.current.x + walkVel.current.x * dt
+      const nextWz = walkPos.current.z + walkVel.current.z * dt
+      const [lx, lz] = worldToLocalXZ(nextWx, nextWz, rotY)
+      const [clx, clz] = clampLocalWalk(prevLz, lx, lz, plan, balconyRoom)
+      const [nwx, nwz] = localToWorldXZ(clx, clz, rotY)
+      walkPos.current.set(nwx, EYE_HEIGHT, nwz)
+
+      const currentRoom = findRoomAtLocal(clx, clz, visibleRooms)
+      if (currentRoom) setActiveRoom(currentRoom.id)
     }
 
     applyWalkTransform(

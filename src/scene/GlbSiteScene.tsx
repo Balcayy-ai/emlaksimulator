@@ -520,9 +520,9 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH, visible = true, liveHourR
     <group visible={visible}>
       <primitive
         object={indexed.root}
-        onPointerMove={onPointerMove}
-        onPointerOut={() => hoverUnit(null)}
-        onClick={onClick}
+        onPointerMove={visible ? onPointerMove : undefined}
+        onPointerOut={visible ? () => hoverUnit(null) : undefined}
+        onClick={visible ? onClick : undefined}
       />
       {visible && <SelectedUnitFrame />}
     </group>

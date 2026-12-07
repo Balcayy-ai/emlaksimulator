@@ -67,6 +67,10 @@ export type FurnitureKind =
   | 'plant'
   | 'balcony_lounge'
   | 'curtain'
+  | 'accent_chair'
+  | 'bookshelf'
+  | 'door_leaf'
+  | 'wall_sconce'
   | 'art_living'
   | 'art_bedroom'
 
@@ -207,7 +211,10 @@ const PLAN_1_PLUS_1: FloorPlanSpec = {
     { id: 'van1', kind: 'vanity', x: 2.75, z: -3.55, rotY: 0 },
     { id: 'shw1', kind: 'shower', x: 3.7, z: -1.85, rotY: 0 },
     { id: 'cur1', kind: 'curtain', x: -1.8, z: 3.76, rotY: 0, scale: 0.92 },
+    { id: 'bk1', kind: 'bookshelf', x: -4.2, z: -0.75, rotY: Math.PI / 2, scale: 0.85 },
+    { id: 'dr1', kind: 'door_leaf', x: 1.0, z: -0.96, rotY: -0.85 },
     { id: 'art1a', kind: 'art_living', x: -4.34, y: 1.56, z: -0.75, rotY: Math.PI / 2, scale: 0.84 },
+    { id: 'sc1a', kind: 'wall_sconce', x: -4.36, y: 1.58, z: -1.78, rotY: Math.PI / 2 },
     { id: 'art1b', kind: 'art_bedroom', x: 4.34, y: 1.72, z: 1.5, rotY: -Math.PI / 2, scale: 0.78 },
   ],
 }
@@ -384,7 +391,11 @@ const PLAN_2_PLUS_1: FloorPlanSpec = {
     { id: 'bal2', kind: 'balcony_lounge', x: -2.2, z: 5.15, rotY: 0 },
     { id: 'cur2a', kind: 'curtain', x: -2.38, z: 4.06, rotY: 0, scale: 1.02 },
     { id: 'cur2b', kind: 'curtain', x: 3.05, z: 4.06, rotY: 0, scale: 0.68 },
+    { id: 'ch2', kind: 'accent_chair', x: -1.15, z: 3.15, rotY: -2.35 },
+    { id: 'bk2', kind: 'bookshelf', x: -5.1, z: -0.45, rotY: Math.PI / 2, scale: 0.92 },
+    { id: 'dr2', kind: 'door_leaf', x: 0.6, z: 0.08, rotY: -0.78 },
     { id: 'art2a', kind: 'art_living', x: -5.24, y: 1.56, z: -0.5, rotY: Math.PI / 2, scale: 0.88 },
+    { id: 'sc2a', kind: 'wall_sconce', x: -5.26, y: 1.58, z: 0.58, rotY: Math.PI / 2 },
     { id: 'art2b', kind: 'art_bedroom', x: 5.24, y: 1.72, z: 2.1, rotY: -Math.PI / 2, scale: 0.8 },
   ],
 }
@@ -587,8 +598,16 @@ const PLAN_3_PLUS_1: FloorPlanSpec = {
     { id: 'bal3', kind: 'balcony_lounge', x: -2.6, z: 5.6, rotY: 0, scale: 1.1 },
     { id: 'cur3a', kind: 'curtain', x: -2.75, z: 4.46, rotY: 0, scale: 1.14 },
     { id: 'cur3b', kind: 'curtain', x: 3.48, z: 4.46, rotY: 0, scale: 0.76 },
+    { id: 'ch3', kind: 'accent_chair', x: -1.15, z: 3.45, rotY: -2.42 },
+    { id: 'bk3', kind: 'bookshelf', x: -5.88, z: -0.25, rotY: Math.PI / 2 },
+    { id: 'dr3a', kind: 'door_leaf', x: 0.4, z: 0.08, rotY: -0.78 },
+    { id: 'dr3b', kind: 'door_leaf', x: 0.4, z: -1.42, rotY: -2.35 },
     { id: 'art3a', kind: 'art_living', x: -3.55, y: 1.58, z: -1.36, rotY: 0, scale: 0.94 },
+    { id: 'sc3a', kind: 'wall_sconce', x: -4.72, y: 1.6, z: -1.4, rotY: 0 },
+    { id: 'sc3b', kind: 'wall_sconce', x: -2.38, y: 1.6, z: -1.4, rotY: 0 },
     { id: 'art3b', kind: 'art_bedroom', x: 0.56, y: 1.62, z: 2.55, rotY: Math.PI / 2, scale: 0.85 },
+    { id: 'sc3c', kind: 'wall_sconce', x: 0.52, y: 1.62, z: 1.48, rotY: Math.PI / 2 },
+    { id: 'sc3d', kind: 'wall_sconce', x: 0.52, y: 1.62, z: 3.62, rotY: Math.PI / 2 },
   ],
 }
 

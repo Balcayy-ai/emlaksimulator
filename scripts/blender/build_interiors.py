@@ -1,16 +1,15 @@
 """
-Vadi Rezidans — Blender 5.3 Yüksek Detaylı Daire İçi Mobilya & Mimari Dekor Kiti (Faz 3.5).
+Vadi Rezidans — Blender 5.3 Ultra-Detaylı Daire İçi Mimari Mobilya & Dekor Kiti (Faz 3.8).
 
 Tek kaynak sözleşmesi (src/domain/floorPlans.ts):
   - Ölçek: 1 Blender Unit = 1 metre
   - Eksen dönüşümü: Three.js (tx, ty, tz) -> Blender (tx, -tz, ty)
     glTF 2.0 `export_yup=True` ile dışa aktarıldığında Three.js iç mekânına birebir oturur.
-  - Nesne adları: ASSET_<kind> (örn. ASSET_l_sofa, ASSET_tv_unit, ASSET_art_living, ASSET_curtain)
-  - Materyal adları:
-      MatInt_Marble, MatInt_Rug, MatInt_ArtLiving, MatInt_ArtBedroom
-      (Three.js tarafında Google Flow AI dokuları bağlanır)
-      MatInt_LampGlow, MatInt_LedWarm, MatInt_MirrorGlow
-      (24 saatlik NOAA güneş döngüsüyle akşam otomatik parlar)
+  - 24 Heykelsi Varlık (`ASSET_*`):
+    * Bio-etanol şömineli 18 çıtalı ceviz TV duvarı, pirinç lineer avizeli + servisli yemek takımı,
+      espresso makineli & Calacatta mermer mutfak, şelale ada, dikey kanallı otel yatağı,
+      konyak deri berjer, LED ışıklı mimari kitaplık, gerçek yapraklı zeytin/ficus ağacı,
+      çift katmanlı tül + fon perde, pirinç kollu açık iç kapılar, duvar aplikleri ve Google Flow tabloları.
 """
 
 from __future__ import annotations
@@ -18,13 +17,14 @@ from __future__ import annotations
 import argparse
 import math
 import os
+import random
 import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import bmesh
 import bpy
-from mathutils import Euler, Matrix, Vector
+from mathutils import Matrix, Vector
 
 
 def t2b(tx: float, ty: float, tz: float) -> Vector:
@@ -70,40 +70,45 @@ def make_mat(
 
 def build_materials() -> Dict[str, bpy.types.Material]:
     return {
-        "boucle": make_mat("MatInt_Boucle", (0.86, 0.82, 0.76, 1.0), roughness=0.92),
-        "boucle_alt": make_mat("MatInt_BoucleAlt", (0.80, 0.75, 0.68, 1.0), roughness=0.93),
+        "boucle": make_mat("MatInt_Boucle", (0.94, 0.91, 0.87, 1.0), roughness=0.92),
+        "boucle_alt": make_mat("MatInt_BoucleAlt", (0.87, 0.83, 0.78, 1.0), roughness=0.93),
         "linen": make_mat("MatInt_Linen", (0.94, 0.92, 0.88, 1.0), roughness=0.91),
         "white_fabric": make_mat("MatInt_WhiteFabric", (0.98, 0.98, 0.97, 1.0), roughness=0.88),
-        "terracotta": make_mat("MatInt_Terracotta", (0.64, 0.34, 0.24, 1.0), roughness=0.88),
-        "olive": make_mat("MatInt_Olive", (0.31, 0.42, 0.31, 1.0), roughness=0.88),
-        "taupe": make_mat("MatInt_Taupe", (0.56, 0.47, 0.38, 1.0), roughness=0.88),
-        "walnut": make_mat("MatInt_Walnut", (0.32, 0.20, 0.12, 1.0), roughness=0.56),
-        "walnut_light": make_mat("MatInt_WalnutLight", (0.46, 0.30, 0.18, 1.0), roughness=0.58),
-        "oak": make_mat("MatInt_Oak", (0.62, 0.46, 0.29, 1.0), roughness=0.54),
-        "teak": make_mat("MatInt_Teak", (0.42, 0.26, 0.14, 1.0), roughness=0.62),
-        "travertine": make_mat("MatInt_Travertine", (0.88, 0.84, 0.77, 1.0), roughness=0.48),
-        "travertine_dark": make_mat("MatInt_TravertineDark", (0.76, 0.71, 0.63, 1.0), roughness=0.62),
-        "marble": make_mat("MatInt_Marble", (0.96, 0.95, 0.93, 1.0), roughness=0.22, metallic=0.03),
-        "cream_lacquer": make_mat("MatInt_CreamLacquer", (0.89, 0.86, 0.81, 1.0), roughness=0.45),
-        "anthracite": make_mat("MatInt_Anthracite", (0.14, 0.15, 0.18, 1.0), roughness=0.48),
-        "charcoal": make_mat("MatInt_Charcoal", (0.10, 0.11, 0.13, 1.0), roughness=0.38, metallic=0.35),
-        "brass": make_mat("MatInt_Brass", (0.78, 0.62, 0.34, 1.0), roughness=0.28, metallic=0.88),
-        "chrome": make_mat("MatInt_Chrome", (0.76, 0.79, 0.82, 1.0), roughness=0.20, metallic=0.90),
-        "screen": make_mat("MatInt_Screen", (0.04, 0.05, 0.06, 1.0), roughness=0.10, metallic=0.50),
-        "mirror": make_mat("MatInt_Mirror", (0.82, 0.88, 0.93, 1.0), roughness=0.04, metallic=0.92),
-        "ceramic_white": make_mat("MatInt_CeramicWhite", (0.95, 0.94, 0.91, 1.0), roughness=0.22),
-        "ceramic_sand": make_mat("MatInt_CeramicSand", (0.78, 0.72, 0.64, 1.0), roughness=0.58),
-        "foliage_dark": make_mat("MatInt_FoliageDark", (0.24, 0.38, 0.22, 1.0), roughness=0.82),
-        "foliage_light": make_mat("MatInt_FoliageLight", (0.33, 0.48, 0.28, 1.0), roughness=0.82),
-        "glass": make_mat("MatInt_Glass", (0.76, 0.88, 0.94, 1.0), roughness=0.05, alpha=0.28),
-        "sheer": make_mat("MatInt_SheerCurtain", (0.96, 0.94, 0.90, 1.0), roughness=0.92, alpha=0.72),
-        "rug": make_mat("MatInt_Rug", (0.92, 0.90, 0.86, 1.0), roughness=0.96),
-        "art_living": make_mat("MatInt_ArtLiving", (0.90, 0.85, 0.78, 1.0), roughness=0.72),
-        "art_bedroom": make_mat("MatInt_ArtBedroom", (0.88, 0.90, 0.86, 1.0), roughness=0.72),
+        "terracotta": make_mat("MatInt_Terracotta", (0.64, 0.34, 0.24, 1.0), roughness=0.86),
+        "olive": make_mat("MatInt_Olive", (0.31, 0.42, 0.31, 1.0), roughness=0.86),
+        "taupe": make_mat("MatInt_Taupe", (0.56, 0.48, 0.40, 1.0), roughness=0.88),
+        "cognac_leather": make_mat("MatInt_CognacLeather", (0.48, 0.23, 0.11, 1.0), roughness=0.40),
+        "walnut": make_mat("MatInt_Walnut", (0.52, 0.36, 0.24, 1.0), roughness=0.52),
+        "walnut_light": make_mat("MatInt_WalnutLight", (0.68, 0.50, 0.34, 1.0), roughness=0.54),
+        "oak": make_mat("MatInt_Oak", (0.76, 0.60, 0.42, 1.0), roughness=0.50),
+        "teak": make_mat("MatInt_Teak", (0.58, 0.40, 0.25, 1.0), roughness=0.58),
+        "travertine": make_mat("MatInt_Travertine", (0.88, 0.84, 0.77, 1.0), roughness=0.46),
+        "travertine_dark": make_mat("MatInt_TravertineDark", (0.76, 0.71, 0.63, 1.0), roughness=0.60),
+        "marble": make_mat("MatInt_Marble", (0.98, 0.97, 0.95, 1.0), roughness=0.20, metallic=0.03),
+        "cream_lacquer": make_mat("MatInt_CreamLacquer", (0.90, 0.87, 0.82, 1.0), roughness=0.42),
+        "anthracite": make_mat("MatInt_Anthracite", (0.14, 0.15, 0.18, 1.0), roughness=0.46),
+        "charcoal": make_mat("MatInt_Charcoal", (0.09, 0.10, 0.12, 1.0), roughness=0.36, metallic=0.38),
+        "brass": make_mat("MatInt_Brass", (0.80, 0.64, 0.35, 1.0), roughness=0.24, metallic=0.90),
+        "chrome": make_mat("MatInt_Chrome", (0.78, 0.81, 0.84, 1.0), roughness=0.18, metallic=0.92),
+        "screen": make_mat("MatInt_Screen", (0.03, 0.04, 0.05, 1.0), roughness=0.07, metallic=0.58),
+        "mirror": make_mat("MatInt_Mirror", (0.82, 0.88, 0.93, 1.0), roughness=0.04, metallic=0.94),
+        "ceramic_white": make_mat("MatInt_CeramicWhite", (0.95, 0.94, 0.91, 1.0), roughness=0.20),
+        "ceramic_sand": make_mat("MatInt_CeramicSand", (0.78, 0.72, 0.64, 1.0), roughness=0.56),
+        "book_navy": make_mat("MatInt_BookNavy", (0.16, 0.22, 0.32, 1.0), roughness=0.72),
+        "book_ochre": make_mat("MatInt_BookOchre", (0.68, 0.46, 0.22, 1.0), roughness=0.72),
+        "foliage_dark": make_mat("MatInt_FoliageDark", (0.19, 0.33, 0.18, 1.0), roughness=0.62),
+        "foliage_light": make_mat("MatInt_FoliageLight", (0.29, 0.45, 0.24, 1.0), roughness=0.58),
+        "soil": make_mat("MatInt_Soil", (0.18, 0.14, 0.11, 1.0), roughness=0.95),
+        "glass": make_mat("MatInt_Glass", (0.76, 0.88, 0.94, 1.0), roughness=0.04, alpha=0.26),
+        "sheer": make_mat("MatInt_SheerCurtain", (0.97, 0.95, 0.91, 1.0), roughness=0.90, alpha=0.62),
+        "blackout_drape": make_mat("MatInt_BlackoutDrape", (0.64, 0.58, 0.50, 1.0), roughness=0.92),
+        "rug": make_mat("MatInt_Rug", (0.96, 0.94, 0.91, 1.0), roughness=0.96),
+        "art_living": make_mat("MatInt_ArtLiving", (0.94, 0.92, 0.88, 1.0), roughness=0.70),
+        "art_bedroom": make_mat("MatInt_ArtBedroom", (0.94, 0.94, 0.92, 1.0), roughness=0.70),
         "lamp_glow": make_mat(
             "MatInt_LampGlow",
             (1.0, 0.95, 0.84, 1.0),
-            roughness=0.55,
+            roughness=0.50,
             emission=(1.0, 0.74, 0.38),
             emission_strength=0.45,
         ),
@@ -121,11 +126,18 @@ def build_materials() -> Dict[str, bpy.types.Material]:
             emission=(1.0, 0.78, 0.44),
             emission_strength=0.6,
         ),
+        "flame_glow": make_mat(
+            "MatInt_FlameGlow",
+            (1.0, 0.72, 0.28, 1.0),
+            roughness=0.25,
+            emission=(1.0, 0.52, 0.14),
+            emission_strength=2.2,
+        ),
     }
 
 
 class AssetBuilder:
-    """Bmesh tabanlı pahlı (beveled) mimari mobilya kurucusu."""
+    """Bmesh tabanlı pahlı (beveled) ve botanik detaylı mimari mobilya kurucusu."""
 
     def __init__(self, name: str, mats: Dict[str, bpy.types.Material]) -> None:
         self.name = name
@@ -146,7 +158,6 @@ class AssetBuilder:
         pos: Tuple[float, float, float],
         rot_three: Tuple[float, float, float] = (0.0, 0.0, 0.0),
     ) -> None:
-        # Three.js Euler (rx, ry, rz) -> Blender ekseninde eşdeğer dönüş
         rx, ry, rz = rot_three
         if rx or ry or rz:
             m_rot = (
@@ -155,8 +166,7 @@ class AssetBuilder:
                 @ Matrix.Rotation(-rz, 4, "Y")
             )
             bmesh.ops.transform(self.bm, matrix=m_rot, verts=verts)
-        b_pos = t2b(*pos)
-        bmesh.ops.translate(self.bm, vec=b_pos, verts=verts)
+        bmesh.ops.translate(self.bm, vec=t2b(*pos), verts=verts)
 
     def box(
         self,
@@ -171,7 +181,6 @@ class AssetBuilder:
         sx, sy, sz = size
         res = bmesh.ops.create_cube(self.bm, size=1.0)
         verts = res["verts"]
-        # Three.js (sx, sy, sz) -> Blender (sx, sz, sy)
         bmesh.ops.scale(self.bm, vec=(sx, sz, sy), verts=verts)
         vset = set(verts)
         edges = [e for e in self.bm.edges if e.verts[0] in vset and e.verts[1] in vset]
@@ -221,7 +230,6 @@ class AssetBuilder:
         for f in self.bm.faces:
             if all(v in vset for v in f.verts):
                 f.material_index = slot
-                # Yan yüzeyler yumuşak, alt/üst kapaklar düz
                 f.smooth = smooth and abs(f.normal.z) < 0.85
         self._apply_xform(verts, pos, rot)
 
@@ -245,6 +253,42 @@ class AssetBuilder:
                 f.smooth = smooth
         self._apply_xform(verts, pos)
 
+    def leaf_blade(
+        self,
+        pos: Tuple[float, float, float],
+        length: float,
+        width: float,
+        rot_three: Tuple[float, float, float],
+        mat_key: str,
+    ) -> None:
+        """Hafif kavisli gerçek botanik yaprak bıçağı (düşük üçgenli, çok doğal görünüm)."""
+        hw = width * 0.5
+        # Kök -> orta geniş kavis -> sivri uç (6 köşe, 2 dörtgen)
+        pts_three = [
+            (0.0, 0.0, 0.0),
+            (-hw, 0.018, length * 0.42),
+            (0.0, 0.032, length * 0.46),
+            (hw, 0.018, length * 0.42),
+            (-hw * 0.55, 0.014, length * 0.78),
+            (hw * 0.55, 0.014, length * 0.78),
+            (0.0, -0.012, length),
+        ]
+        verts = [self.bm.verts.new(t2b(*p)) for p in pts_three]
+        slot = self._slot(mat_key)
+        faces_idx = [
+            (0, 1, 2),
+            (0, 2, 3),
+            (1, 4, 2),
+            (2, 5, 3),
+            (4, 6, 5),
+            (4, 5, 2),
+        ]
+        for tri in faces_idx:
+            f = self.bm.faces.new(tuple(verts[i] for i in tri))
+            f.material_index = slot
+            f.smooth = True
+        self._apply_xform(verts, pos, rot_three)
+
     def curtain_panel(
         self,
         x_start: float,
@@ -255,14 +299,13 @@ class AssetBuilder:
         waves: int = 7,
         amp: float = 0.055,
     ) -> None:
-        """Gerçek sinüzoidal kıvrımlı tül perde kumaşı."""
+        """Gerçek sinüzoidal kıvrımlı perde kumaşı."""
         nx = waves * 4
         nz = 6
         grid: List[List[bmesh.types.BMVert]] = []
         for iz in range(nz + 1):
             ty = (iz / nz) * height
-            # Üstte daha dar pile, altta hafif dökümlü kıvrım
-            local_amp = amp * (0.7 + 0.45 * (1.0 - iz / nz))
+            local_amp = amp * (0.68 + 0.48 * (1.0 - iz / nz))
             row: List[bmesh.types.BMVert] = []
             for ix in range(nx + 1):
                 u = ix / nx
@@ -297,14 +340,12 @@ class AssetBuilder:
         f.material_index = self._slot(mat_key)
         f.smooth = False
         uv_layer = self.bm.loops.layers.uv.verify()
-        uvs = [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]
-        for loop, uv in zip(f.loops, uvs):
+        for loop, uv in zip(f.loops, [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]):
             loop[uv_layer].uv = uv
 
-    def _apply_missing_box_uvs(self, scale: float = 0.8) -> None:
+    def _apply_missing_box_uvs(self, scale: float = 0.85) -> None:
         uv_layer = self.bm.loops.layers.uv.verify()
         for f in self.bm.faces:
-            # Tablo tuvalleri gibi özel [0..1] UV atanmış yüzleri koru
             if any(loop[uv_layer].uv.length_squared > 1e-6 for loop in f.loops):
                 continue
             n = f.normal
@@ -333,38 +374,32 @@ class AssetBuilder:
 
 
 # ---------------------------------------------------------------------------
-# 20 Heykelsi Mimari İç Mekân Varlığı
+# 24 Ultra-Detaylı Mimari İç Mekân Varlığı
 # ---------------------------------------------------------------------------
 def build_rug(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_rug", mats)
-    b.box((0, 0.012, 0), (3.35, 0.024, 2.45), "rug", bevel=0.008, segments=2)
+    b.box((0, 0.012, 0), (3.40, 0.024, 2.50), "rug", bevel=0.009, segments=2)
     b.build_object(col)
 
 
 def build_l_sofa(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_l_sofa", mats)
-    # Ceviz baza + pirinç konik ayaklar
-    b.box((0.0, 0.10, -0.02), (2.76, 0.08, 0.92), "walnut", bevel=0.012)
+    b.box((0.0, 0.10, -0.02), (2.78, 0.08, 0.92), "walnut", bevel=0.012)
     b.box((-0.90, 0.10, 0.90), (0.94, 0.08, 0.98), "walnut", bevel=0.012)
     for lx, lz in [(-1.30, -0.40), (1.30, -0.40), (1.30, 0.38), (-1.30, 1.32), (-0.48, 1.32)]:
-        b.cylinder((lx, 0.035, lz), 0.018, 0.026, 0.07, "brass", segs=10)
-    # 3 ayrı yumuşak pahlı bukle oturma minderi + L uzanma minderi
+        b.cylinder((lx, 0.035, lz), 0.016, 0.025, 0.07, "brass", segs=10)
     for mx in (-0.86, 0.0, 0.86):
-        b.box((mx, 0.28, 0.02), (0.84, 0.28, 0.88), "boucle", bevel=0.055, segments=2, smooth=True)
-    b.box((-0.90, 0.28, 0.94), (0.92, 0.28, 0.98), "boucle", bevel=0.055, segments=2, smooth=True)
-    # Dış gövde sırt + yumuşak kolçaklar
-    b.box((0.0, 0.50, -0.40), (2.82, 0.66, 0.20), "boucle_alt", bevel=0.04, segments=2, smooth=True)
-    b.box((1.34, 0.44, 0.0), (0.20, 0.54, 0.98), "boucle_alt", bevel=0.045, segments=2, smooth=True)
-    b.box((-1.34, 0.44, 0.46), (0.20, 0.54, 1.92), "boucle_alt", bevel=0.045, segments=2, smooth=True)
-    # 3 dolgun sırt yastığı (hafif yatık)
+        b.box((mx, 0.28, 0.02), (0.84, 0.28, 0.88), "boucle", bevel=0.058, segments=2, smooth=True)
+    b.box((-0.90, 0.28, 0.94), (0.92, 0.28, 0.98), "boucle", bevel=0.058, segments=2, smooth=True)
+    b.box((0.0, 0.50, -0.40), (2.84, 0.66, 0.20), "boucle_alt", bevel=0.042, segments=2, smooth=True)
+    b.box((1.35, 0.44, 0.0), (0.20, 0.54, 0.98), "boucle_alt", bevel=0.045, segments=2, smooth=True)
+    b.box((-1.35, 0.44, 0.46), (0.20, 0.54, 1.92), "boucle_alt", bevel=0.045, segments=2, smooth=True)
     for bx in (-0.82, 0.0, 0.82):
-        b.box((bx, 0.61, -0.22), (0.78, 0.42, 0.20), "boucle", bevel=0.065, segments=2, rot=(-0.16, 0, 0), smooth=True)
-    # Dekoratif terakota & zeytin yeşili kırlentler + silindir yastık
-    b.box((-1.02, 0.57, -0.06), (0.42, 0.36, 0.14), "terracotta", bevel=0.045, segments=2, rot=(-0.22, 0.32, 0.06), smooth=True)
-    b.box((0.96, 0.57, -0.06), (0.42, 0.36, 0.14), "olive", bevel=0.045, segments=2, rot=(-0.20, -0.28, -0.05), smooth=True)
+        b.box((bx, 0.61, -0.22), (0.78, 0.42, 0.20), "boucle", bevel=0.068, segments=2, rot=(-0.16, 0, 0), smooth=True)
+    b.box((-1.02, 0.57, -0.06), (0.42, 0.36, 0.14), "terracotta", bevel=0.048, segments=2, rot=(-0.22, 0.32, 0.06), smooth=True)
+    b.box((0.96, 0.57, -0.06), (0.42, 0.36, 0.14), "olive", bevel=0.048, segments=2, rot=(-0.20, -0.28, -0.05), smooth=True)
     b.cylinder((-0.92, 0.48, 0.58), 0.085, 0.085, 0.48, "taupe", segs=14, rot=(0.0, 0.0, math.pi * 0.5))
-    # Chaise ucunda katlı yün battaniye
-    b.box((-0.90, 0.43, 1.24), (0.76, 0.045, 0.38), "terracotta", bevel=0.015, segments=2, smooth=True)
+    b.box((-0.90, 0.435, 1.24), (0.78, 0.048, 0.40), "terracotta", bevel=0.018, segments=2, smooth=True)
     b.build_object(col)
 
 
@@ -385,61 +420,82 @@ def build_sofa(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -
 
 def build_coffee_table(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_coffee_table", mats)
-    # Traverten pahlı ana tabla + 2 oluklu silindir ayak
-    b.box((0.0, 0.36, 0.0), (1.22, 0.065, 0.76), "travertine", bevel=0.022, segments=2, smooth=True)
+    b.box((0.0, 0.36, 0.0), (1.24, 0.065, 0.76), "travertine", bevel=0.024, segments=2, smooth=True)
     for px in (-0.36, 0.36):
         b.cylinder((px, 0.165, 0.0), 0.15, 0.13, 0.33, "travertine_dark", segs=16)
-    # Yan alçak ceviz sehpa katmanı (iç içe modern ikili sehpa)
     b.cylinder((0.58, 0.26, 0.34), 0.28, 0.28, 0.04, "walnut", segs=18)
     b.cylinder((0.58, 0.125, 0.34), 0.07, 0.05, 0.24, "charcoal", segs=12)
-    # Üst üste iki mimarlık kitabı
-    b.box((-0.26, 0.41, 0.06), (0.30, 0.032, 0.23), "charcoal", bevel=0.004)
-    b.box((-0.25, 0.44, 0.05), (0.26, 0.026, 0.20), "linen", bevel=0.004, rot=(0, 0.12, 0))
+    # Üst üste iki sanat monografisi
+    b.box((-0.28, 0.41, 0.06), (0.31, 0.032, 0.23), "book_navy", bevel=0.004)
+    b.box((-0.27, 0.44, 0.05), (0.26, 0.026, 0.20), "linen", bevel=0.004, rot=(0, 0.12, 0))
+    # Ceviz servis tepsisi + 2 porselen kahve fincanı
+    b.box((0.20, 0.405, 0.12), (0.36, 0.018, 0.26), "walnut", bevel=0.005)
+    for fx, fz in [(0.12, 0.10), (0.28, 0.14)]:
+        b.cylinder((fx, 0.45, fz), 0.034, 0.038, 0.065, "ceramic_white", segs=12)
     # Heykelsi seramik vazo + kuru dekoratif dallar
-    b.cylinder((0.24, 0.47, -0.06), 0.075, 0.045, 0.16, "ceramic_sand", segs=14)
-    b.sphere((0.24, 0.45, -0.06), (0.095, 0.075, 0.095), "ceramic_sand", subdiv=2)
-    b.cylinder((0.24, 0.62, -0.06), 0.006, 0.004, 0.24, "walnut_light", segs=6, rot=(0.14, 0, 0.12))
-    b.cylinder((0.26, 0.61, -0.04), 0.006, 0.004, 0.21, "walnut_light", segs=6, rot=(-0.12, 0, -0.18))
+    b.cylinder((0.22, 0.48, -0.18), 0.072, 0.042, 0.16, "ceramic_sand", segs=14)
+    b.sphere((0.22, 0.46, -0.18), (0.095, 0.075, 0.095), "ceramic_sand", subdiv=2)
+    for dx, rx, rz, h in [(0.0, 0.14, 0.12, 0.25), (0.02, -0.12, -0.18, 0.22), (-0.01, 0.08, -0.14, 0.20)]:
+        b.cylinder((0.22 + dx, 0.62, -0.18), 0.005, 0.003, h, "walnut_light", segs=6, rot=(rx, 0, rz))
     b.build_object(col)
 
 
 def build_tv_unit(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_tv_unit", mats)
-    # Arka koyu akustik keçe fon + 18 dikey oluklu ceviz çıta (fluted slat wall!)
-    b.box((0.0, 1.32, -0.21), (2.56, 2.02, 0.025), "anthracite")
+    # Arka koyu akustik keçe + 18 dikey oluklu ceviz çıta
+    b.box((0.0, 1.38, -0.21), (2.60, 2.08, 0.025), "anthracite")
     for i in range(18):
-        sx = -1.21 + i * (2.42 / 17.0)
-        b.box((sx, 1.32, -0.182), (0.065, 1.98, 0.032), "walnut_light", bevel=0.005, segments=1)
+        sx = -1.23 + i * (2.46 / 17.0)
+        b.box((sx, 1.38, -0.182), (0.065, 2.04, 0.034), "walnut_light", bevel=0.005, segments=1)
     # Yanlarda gizli sıcak ortam LED şeritleri
-    b.box((-1.29, 1.32, -0.20), (0.018, 1.92, 0.018), "led_warm")
-    b.box((1.29, 1.32, -0.20), (0.018, 1.92, 0.018), "led_warm")
-    # Yüzer ceviz TV konsolu + Calacatta mermer üst tabla + gölge derzleri
-    b.box((0.0, 0.30, 0.02), (2.48, 0.34, 0.44), "walnut", bevel=0.012, segments=2)
-    b.box((0.0, 0.485, 0.025), (2.52, 0.035, 0.46), "marble", bevel=0.008, segments=2)
-    for dx in (-0.62, 0.0, 0.62):
-        b.box((dx, 0.30, 0.245), (0.014, 0.30, 0.012), "charcoal")
+    b.box((-1.31, 1.38, -0.20), (0.018, 1.98, 0.018), "led_warm")
+    b.box((1.31, 1.38, -0.20), (0.018, 1.98, 0.018), "led_warm")
+    # Yüzer ceviz konsol (sol ve sağ dolap kanatları + ORTADA GÖMME BİO-ETANOL ŞÖMİNE!)
+    b.box((-0.86, 0.30, 0.02), (0.80, 0.34, 0.44), "walnut", bevel=0.012, segments=2)
+    b.box((0.86, 0.30, 0.02), (0.80, 0.34, 0.44), "walnut", bevel=0.012, segments=2)
+    # Ortada siyah çelik şömine haznesi + alt taban + cam rüzgar koruyucu + kor/alev şeridi!
+    b.box((0.0, 0.16, 0.02), (0.94, 0.06, 0.44), "charcoal", bevel=0.006)
+    b.box((0.0, 0.31, -0.17), (0.94, 0.32, 0.04), "charcoal")
+    b.box((0.0, 0.21, 0.02), (0.72, 0.035, 0.12), "anthracite")
+    # 7 organik parlayan bio-etanol alev dili
+    for i, fx in enumerate((-0.26, -0.17, -0.08, 0.0, 0.09, 0.18, 0.26)):
+        fh = 0.085 + (i % 3) * 0.026
+        b.cylinder((fx, 0.22 + fh * 0.5, 0.02), 0.026, 0.005, fh, "flame_glow", segs=8)
+    # Şömine ön koruma camı
+    b.box((0.0, 0.29, 0.20), (0.84, 0.18, 0.012), "glass")
+    # Calacatta mermer üst tabla + ince soundbar
+    b.box((0.0, 0.485, 0.025), (2.54, 0.038, 0.47), "marble", bevel=0.009, segments=2)
+    b.box((0.0, 0.54, -0.04), (1.04, 0.055, 0.09), "charcoal", bevel=0.012, segments=2)
     # 65" ultra ince çerçeveli OLED TV
-    b.box((0.0, 1.32, -0.13), (1.62, 0.92, 0.032), "charcoal", bevel=0.006, segments=1)
-    b.box((0.0, 1.32, -0.112), (1.56, 0.87, 0.01), "screen")
-    # Konsol üstü dekoratif pirinç küre & seramik kase
-    b.sphere((-0.92, 0.56, 0.06), (0.065, 0.065, 0.065), "brass", subdiv=2)
-    b.cylinder((0.88, 0.55, 0.04), 0.11, 0.08, 0.09, "ceramic_white", segs=14)
+    b.box((0.0, 1.38, -0.13), (1.64, 0.94, 0.032), "charcoal", bevel=0.006, segments=1)
+    b.box((0.0, 1.38, -0.112), (1.58, 0.88, 0.01), "screen")
+    # Konsol üstü pirinç küre, kitap ve seramik heykel
+    b.sphere((-0.96, 0.565, 0.06), (0.065, 0.065, 0.065), "brass", subdiv=2)
+    b.box((-0.72, 0.525, 0.06), (0.26, 0.032, 0.19), "book_ochre", bevel=0.004)
+    b.cylinder((0.92, 0.56, 0.04), 0.11, 0.075, 0.11, "ceramic_white", segs=14)
     b.build_object(col)
 
 
 def build_dining_set(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_dining_set", mats)
-    # Pahlı ceviz yemek masası tablası + mimari A-ayaklar
-    b.box((0.0, 0.75, 0.0), (1.82, 0.055, 0.94), "walnut_light", bevel=0.016, segments=2, smooth=True)
+    b.box((0.0, 0.75, 0.0), (1.84, 0.056, 0.95), "walnut_light", bevel=0.018, segments=2, smooth=True)
     for lx in (-0.64, 0.64):
         b.box((lx, 0.37, -0.32), (0.065, 0.74, 0.065), "charcoal", bevel=0.006, rot=(0.12, 0, 0))
         b.box((lx, 0.37, 0.32), (0.065, 0.74, 0.065), "charcoal", bevel=0.006, rot=(-0.12, 0, 0))
         b.box((lx, 0.68, 0.0), (0.055, 0.05, 0.64), "charcoal")
     b.box((0.0, 0.24, 0.0), (1.26, 0.045, 0.05), "charcoal")
-    # Masa ortası seramik kase
-    b.cylinder((0.0, 0.82, 0.0), 0.12, 0.16, 0.08, "ceramic_sand", segs=16)
+    # Keten masa runner + 4 porselen servis tabağı + kadehler + pirinç şamdan
+    b.box((0.0, 0.782, 0.0), (1.72, 0.006, 0.32), "linen")
+    b.cylinder((0.0, 0.83, 0.0), 0.11, 0.15, 0.08, "ceramic_sand", segs=16)
+    for mx in (-0.28, 0.28):
+        b.cylinder((mx, 0.84, 0.0), 0.026, 0.016, 0.11, "brass", segs=10)
+        b.cylinder((mx, 0.93, 0.0), 0.014, 0.014, 0.07, "ceramic_white", segs=10)
+        b.cylinder((mx, 0.98, 0.0), 0.009, 0.003, 0.028, "flame_glow", segs=8)
+    for px, pz in [(-0.46, -0.28), (0.46, -0.28), (-0.46, 0.28), (0.46, 0.28)]:
+        b.cylinder((px, 0.788, pz), 0.12, 0.13, 0.014, "ceramic_white", segs=16)
+        b.cylinder((px + 0.16, 0.84, pz * 0.72), 0.022, 0.032, 0.10, "glass", segs=10)
 
-    # 4 kavisli modern yemek sandalyesi (konik ahşap ayaklı)
+    # 4 kavisli modern yemek sandalyesi
     for cx, cz, rot_y in [
         (-0.46, -0.60, 0.0),
         (0.46, -0.60, 0.0),
@@ -450,39 +506,46 @@ def build_dining_set(mats: Dict[str, bpy.types.Material], col: bpy.types.Collect
         def lp(lx: float, ly: float, lz: float) -> Tuple[float, float, float]:
             return (cx + lx * cos_y + lz * sin_y, ly, cz - lx * sin_y + lz * cos_y)
 
-        b.box(lp(0, 0.45, 0), (0.48, 0.065, 0.45), "boucle", bevel=0.022, segments=2, rot=(0, rot_y, 0), smooth=True)
+        b.box(lp(0, 0.45, 0), (0.48, 0.065, 0.45), "boucle", bevel=0.024, segments=2, rot=(0, rot_y, 0), smooth=True)
         b.box(lp(0, 0.70, -0.20), (0.48, 0.34, 0.065), "boucle_alt", bevel=0.024, segments=2, rot=(-0.12, rot_y, 0), smooth=True)
         for lx, lz in [(-0.19, -0.18), (0.19, -0.18), (-0.19, 0.18), (0.19, 0.18)]:
             b.cylinder(lp(lx, 0.22, lz), 0.015, 0.022, 0.44, "walnut", segs=8)
 
-    # Masa üzerinde asılı fırçalanmış pirinç lineer avize (y = 2.18 m)
-    b.box((0.0, 2.18, 0.0), (1.28, 0.045, 0.065), "brass", bevel=0.012, segments=2)
-    b.box((0.0, 2.155, 0.0), (1.22, 0.022, 0.045), "lamp_glow")
-    for rx in (-0.48, 0.48):
+    # Masa üzerinde asılı fırçalanmış pirinç lineer avize
+    b.box((0.0, 2.18, 0.0), (1.32, 0.048, 0.068), "brass", bevel=0.012, segments=2)
+    b.box((0.0, 2.154, 0.0), (1.24, 0.022, 0.048), "lamp_glow")
+    for rx in (-0.50, 0.50):
         b.cylinder((rx, 2.50, 0.0), 0.008, 0.008, 0.64, "brass", segs=8)
     b.build_object(col)
 
 
 def build_kitchen_counter(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_kitchen_counter", mats)
-    # Alt mat antrasit dolaplar + çekilmiş süpürgelik (toe-kick)
     b.box((-0.26, 0.06, -0.05), (2.78, 0.12, 0.52), "charcoal")
     b.box((-0.26, 0.50, 0.0), (2.82, 0.76, 0.64), "anthracite", bevel=0.008, segments=1)
-    # Sağ uçta tam boy ankastre fırın & buzdolabı kulesi
+    # Tam boy ankastre fırın & buzdolabı kulesi
     b.box((1.48, 1.18, 0.0), (0.64, 2.36, 0.65), "anthracite", bevel=0.008, segments=1)
     b.box((1.48, 1.18, 0.335), (0.56, 0.56, 0.025), "screen", bevel=0.006, segments=1)
     b.box((1.48, 1.42, 0.355), (0.44, 0.022, 0.025), "brass")
-    # Calacatta Gold mermer tezgah + tam boy mermer tezgah arası (backsplash)
+    # Calacatta mermer tezgah & tam boy tezgah arası
     b.box((-0.26, 0.90, 0.01), (2.86, 0.045, 0.67), "marble", bevel=0.008, segments=2)
     b.box((-0.26, 1.28, -0.305), (2.84, 0.72, 0.025), "marble")
     # İndüksiyon ocak
     b.box((-0.92, 0.93, 0.02), (0.68, 0.014, 0.48), "screen", bevel=0.004)
-    # Gömme paslanmaz eviye + fırçalanmış pirinç kuğu boynu batarya
+    # Paslanmaz eviye + pirinç kuğu boynu batarya
     b.box((0.44, 0.926, 0.02), (0.62, 0.014, 0.44), "chrome")
     b.cylinder((0.44, 1.07, -0.21), 0.016, 0.014, 0.28, "brass", segs=10)
     b.box((0.44, 1.20, -0.14), (0.022, 0.022, 0.16), "brass", bevel=0.006)
     b.cylinder((0.44, 1.16, -0.07), 0.011, 0.011, 0.07, "brass", segs=8)
-    # Üst sıcak ceviz dolaplar + gizli tezgah altı LED
+    # Tezgah üstü espresso makinesi + ceviz kesme tahtası + seramik kavanozlar
+    b.box((-1.42, 1.09, -0.08), (0.28, 0.34, 0.30), "charcoal", bevel=0.012, segments=2)
+    b.box((-1.42, 1.06, 0.08), (0.22, 0.22, 0.04), "chrome", bevel=0.006)
+    b.cylinder((-1.46, 0.97, 0.14), 0.028, 0.032, 0.055, "ceramic_white", segs=10)
+    b.box((-0.24, 0.938, 0.06), (0.36, 0.024, 0.24), "oak", bevel=0.005)
+    for jx, jh in [(0.92, 0.16), (1.04, 0.12)]:
+        b.cylinder((jx, 0.925 + jh * 0.5, -0.14), 0.048, 0.048, jh, "ceramic_sand", segs=12)
+        b.cylinder((jx, 0.925 + jh + 0.01, -0.14), 0.05, 0.05, 0.018, "walnut", segs=12)
+    # Üst ceviz dolaplar + gizli LED şerit
     b.box((-0.26, 2.02, -0.13), (2.82, 0.78, 0.38), "walnut_light", bevel=0.008, segments=1)
     b.box((-0.26, 1.62, -0.04), (2.68, 0.018, 0.045), "led_warm")
     b.build_object(col)
@@ -490,15 +553,13 @@ def build_kitchen_counter(mats: Dict[str, bpy.types.Material], col: bpy.types.Co
 
 def build_kitchen_island(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_kitchen_island", mats)
-    # Şelale (waterfall) Calacatta mermer ada + oluklu ceviz ön yüzey
     b.box((0.0, 0.45, 0.0), (2.06, 0.88, 0.84), "anthracite", bevel=0.008)
     b.box((0.0, 0.915, 0.0), (2.18, 0.05, 0.94), "marble", bevel=0.01, segments=2)
     b.box((-1.065, 0.46, 0.0), (0.05, 0.92, 0.94), "marble", bevel=0.008, segments=2)
     b.box((1.065, 0.46, 0.0), (0.05, 0.92, 0.94), "marble", bevel=0.008, segments=2)
-    # 2 modern kavisli bar taburesi + pirinç ayak desteği
     for bx in (-0.54, 0.54):
-        b.box((bx, 0.65, 0.60), (0.40, 0.06, 0.38), "boucle", bevel=0.024, segments=2, smooth=True)
-        b.box((bx, 0.82, 0.77), (0.40, 0.24, 0.055), "boucle_alt", bevel=0.022, segments=2, rot=(0.14, 0, 0), smooth=True)
+        b.box((bx, 0.65, 0.60), (0.40, 0.06, 0.38), "cognac_leather", bevel=0.024, segments=2, smooth=True)
+        b.box((bx, 0.82, 0.77), (0.40, 0.24, 0.055), "cognac_leather", bevel=0.022, segments=2, rot=(0.14, 0, 0), smooth=True)
         for lx, lz in [(-0.15, -0.14), (0.15, -0.14), (-0.15, 0.14), (0.15, 0.14)]:
             b.cylinder((bx + lx, 0.32, 0.60 + lz), 0.012, 0.014, 0.64, "charcoal", segs=8)
         b.box((bx, 0.22, 0.47), (0.30, 0.018, 0.018), "brass")
@@ -508,21 +569,17 @@ def build_kitchen_island(mats: Dict[str, bpy.types.Material], col: bpy.types.Col
 
 def build_double_bed(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_double_bed", mats)
-    # Döşemeli baza + dikey kanallı (channel-tufted) lüks otel yatak başlığı
-    b.box((0.0, 0.19, 0.02), (2.02, 0.30, 2.18), "boucle_alt", bevel=0.03, segments=2, smooth=True)
-    b.box((0.0, 0.74, -1.07), (2.48, 1.12, 0.08), "walnut", bevel=0.012)
+    b.box((0.0, 0.19, 0.02), (2.02, 0.30, 2.18), "boucle_alt", bevel=0.032, segments=2, smooth=True)
+    b.box((0.0, 0.74, -1.07), (2.52, 1.12, 0.08), "walnut", bevel=0.012)
     for i in range(7):
         px = -0.99 + i * 0.33
-        b.box((px, 0.74, -1.00), (0.30, 1.02, 0.09), "boucle", bevel=0.032, segments=2, smooth=True)
-    # Yatak + yumuşak pahlı keten yorgan + katlı üst kıvrım + terakota yatak örtüsü
+        b.box((px, 0.74, -1.00), (0.30, 1.02, 0.09), "boucle", bevel=0.034, segments=2, smooth=True)
     b.box((0.0, 0.41, 0.0), (1.88, 0.20, 2.02), "white_fabric", bevel=0.04, segments=2, smooth=True)
-    b.box((0.0, 0.48, 0.20), (1.92, 0.16, 1.62), "linen", bevel=0.045, segments=2, smooth=True)
-    b.box((0.0, 0.55, 0.72), (1.94, 0.08, 0.54), "terracotta", bevel=0.028, segments=2, smooth=True)
-    # 4 dolgun yastık (2 arka + 2 ön)
+    b.box((0.0, 0.48, 0.20), (1.92, 0.16, 1.62), "linen", bevel=0.048, segments=2, smooth=True)
+    b.box((0.0, 0.55, 0.72), (1.94, 0.08, 0.54), "terracotta", bevel=0.03, segments=2, smooth=True)
     for px in (-0.46, 0.46):
-        b.box((px, 0.62, -0.78), (0.72, 0.18, 0.42), "white_fabric", bevel=0.055, segments=2, rot=(0.30, 0, 0), smooth=True)
-        b.box((px, 0.58, -0.58), (0.58, 0.14, 0.32), "taupe", bevel=0.045, segments=2, rot=(0.24, 0, 0), smooth=True)
-    # 2 yüzer ceviz komodin + pirinç tabanlı sıcak başucu abajuru
+        b.box((px, 0.62, -0.78), (0.72, 0.18, 0.42), "white_fabric", bevel=0.058, segments=2, rot=(0.30, 0, 0), smooth=True)
+        b.box((px, 0.58, -0.58), (0.58, 0.14, 0.32), "taupe", bevel=0.048, segments=2, rot=(0.24, 0, 0), smooth=True)
     for nx in (-1.36, 1.36):
         b.box((nx, 0.30, -0.80), (0.50, 0.28, 0.42), "walnut", bevel=0.014, segments=2)
         b.box((nx, 0.45, -0.80), (0.52, 0.025, 0.44), "marble", bevel=0.006)
@@ -545,7 +602,6 @@ def build_single_bed(mats: Dict[str, bpy.types.Material], col: bpy.types.Collect
 
 def build_wardrobe(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_wardrobe", mats)
-    # Özel yapım tavan boyu gardırop (krem lake + orta ceviz çıta vurgusu + pirinç kulplar)
     b.box((0.0, 1.24, 0.0), (2.16, 2.48, 0.62), "cream_lacquer", bevel=0.008, segments=1)
     b.box((0.0, 1.24, 0.312), (0.52, 2.38, 0.02), "walnut_light", bevel=0.004)
     for dx in (-1.04, -0.52, 0.0, 0.52, 1.04):
@@ -560,18 +616,15 @@ def build_desk_set(mats: Dict[str, bpy.types.Material], col: bpy.types.Collectio
     b.box((0.0, 0.74, 0.0), (1.46, 0.048, 0.70), "walnut_light", bevel=0.014, segments=2)
     for lx in (-0.64, 0.64):
         b.box((lx, 0.37, 0.0), (0.048, 0.74, 0.62), "charcoal", bevel=0.006)
-    # Geniş ekran monitör + alüminyum ayak
     b.box((0.0, 1.04, -0.18), (0.72, 0.36, 0.026), "charcoal", bevel=0.006)
     b.box((0.0, 1.04, -0.165), (0.68, 0.33, 0.008), "screen")
     b.box((0.0, 0.84, -0.20), (0.055, 0.16, 0.03), "chrome")
     b.box((0.0, 0.77, -0.18), (0.24, 0.012, 0.16), "chrome")
-    # Masa lambası
     b.cylinder((0.52, 0.78, -0.18), 0.07, 0.06, 0.03, "brass", segs=12)
     b.cylinder((0.52, 0.96, -0.18), 0.012, 0.012, 0.34, "brass", segs=8)
     b.cylinder((0.46, 1.10, -0.14), 0.08, 0.05, 0.08, "lamp_glow", segs=12, rot=(0.2, 0, 0.3))
-    # Ergonomik çalışma koltuğu
-    b.box((0.0, 0.45, 0.52), (0.48, 0.075, 0.46), "anthracite", bevel=0.026, segments=2, smooth=True)
-    b.box((0.0, 0.76, 0.73), (0.46, 0.52, 0.07), "anthracite", bevel=0.026, segments=2, rot=(0.1, 0, 0), smooth=True)
+    b.box((0.0, 0.45, 0.52), (0.48, 0.075, 0.46), "cognac_leather", bevel=0.026, segments=2, smooth=True)
+    b.box((0.0, 0.76, 0.73), (0.46, 0.52, 0.07), "cognac_leather", bevel=0.026, segments=2, rot=(0.1, 0, 0), smooth=True)
     b.cylinder((0.0, 0.24, 0.52), 0.028, 0.028, 0.38, "chrome", segs=10)
     b.cylinder((0.0, 0.04, 0.52), 0.28, 0.06, 0.05, "charcoal", segs=10)
     b.build_object(col)
@@ -579,13 +632,11 @@ def build_desk_set(mats: Dict[str, bpy.types.Material], col: bpy.types.Collectio
 
 def build_vanity(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder("ASSET_vanity", mats)
-    # Yüzer oluklu ceviz banyo dolabı + Calacatta mermer + oval çanak lavabo + kemerli ışıklı ayna
     b.box((0.0, 0.66, 0.0), (1.28, 0.46, 0.50), "walnut", bevel=0.012, segments=2)
     b.box((0.0, 0.91, 0.0), (1.32, 0.045, 0.53), "marble", bevel=0.008, segments=2)
     b.cylinder((0.0, 0.99, 0.02), 0.19, 0.23, 0.13, "ceramic_white", segs=18)
     b.cylinder((0.0, 1.12, -0.20), 0.014, 0.014, 0.16, "brass", segs=10)
     b.box((0.0, 1.16, -0.13), (0.022, 0.022, 0.14), "brass")
-    # Kemerli arkadan LED aydınlatmalı banyo aynası
     b.box((0.0, 1.62, -0.22), (0.94, 0.88, 0.028), "mirror", bevel=0.02, segments=2)
     b.box((0.0, 1.62, -0.245), (1.02, 0.96, 0.018), "mirror_glow", bevel=0.02, segments=2)
     b.build_object(col)
@@ -597,7 +648,6 @@ def build_shower(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection)
     b.box((-0.56, 1.10, 0.0), (0.024, 2.12, 1.14), "glass")
     b.box((-0.56, 2.16, 0.0), (0.032, 0.03, 1.16), "brass")
     b.box((-0.56, 1.10, -0.57), (0.032, 2.12, 0.03), "brass")
-    # Yağmur duş başlığı & pirinç armatür
     b.cylinder((0.0, 2.18, -0.26), 0.012, 0.012, 0.42, "brass", segs=8, rot=(math.pi * 0.5, 0, 0))
     b.cylinder((0.0, 2.14, -0.04), 0.14, 0.14, 0.02, "brass", segs=16)
     b.cylinder((0.0, 1.15, -0.48), 0.055, 0.055, 0.04, "brass", segs=12, rot=(math.pi * 0.5, 0, 0))
@@ -614,22 +664,40 @@ def build_floor_lamp(mats: Dict[str, bpy.types.Material], col: bpy.types.Collect
 
 
 def build_plant(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
+    """Gerçek kavisli yaprak bıçaklı çok gövdeli iç mekân zeytin/ficus ağacı (sıfır poligon top!)."""
     b = AssetBuilder("ASSET_plant", mats)
-    # Traverten saksı + organik zeytin/ficus gövdesi ve katmanlı yaprak tacı
-    b.cylinder((0.0, 0.24, 0.0), 0.16, 0.23, 0.48, "travertine", segs=16)
-    b.cylinder((0.0, 0.47, 0.0), 0.20, 0.20, 0.02, "walnut", segs=14)
-    b.cylinder((0.0, 0.72, 0.0), 0.032, 0.022, 0.56, "walnut", segs=8, rot=(0.06, 0, 0.08))
-    b.cylinder((0.10, 0.96, -0.05), 0.018, 0.012, 0.38, "walnut", segs=6, rot=(-0.22, 0, -0.35))
-    b.cylinder((-0.09, 0.92, 0.06), 0.016, 0.010, 0.32, "walnut", segs=6, rot=(0.24, 0, 0.32))
-    # Katmanlı yaprak kümeleri
-    for pos, rad, mk in [
-        ((0.0, 1.12, 0.0), (0.34, 0.28, 0.32), "foliage_dark"),
-        ((0.22, 1.24, -0.10), (0.24, 0.22, 0.24), "foliage_light"),
-        ((-0.20, 1.06, 0.12), (0.23, 0.20, 0.22), "foliage_light"),
-        ((0.06, 1.38, 0.04), (0.21, 0.18, 0.20), "foliage_dark"),
-        ((-0.08, 1.26, -0.14), (0.18, 0.16, 0.18), "foliage_dark"),
-    ]:
-        b.sphere(pos, rad, mk, subdiv=1, smooth=False)
+    rng = random.Random(42)
+    # Oluklu traverten saksı + pirinç ağız halkası + toprak
+    b.cylinder((0.0, 0.25, 0.0), 0.17, 0.24, 0.50, "travertine", segs=18)
+    b.cylinder((0.0, 0.505, 0.0), 0.242, 0.242, 0.018, "brass", segs=18)
+    b.cylinder((0.0, 0.48, 0.0), 0.21, 0.21, 0.02, "soil", segs=14)
+    # Doğal kıvrımlı gövde & 6 ana dal
+    b.cylinder((0.0, 0.80, 0.0), 0.030, 0.019, 0.68, "walnut", segs=8, rot=(0.05, 0, 0.06))
+    branch_tips = [
+        (0.02, 1.56, 0.02, (0.04, 0, -0.05), 0.46),
+        (0.24, 1.40, -0.12, (-0.28, 0.2, -0.45), 0.44),
+        (-0.22, 1.34, 0.14, (0.30, -0.1, 0.42), 0.42),
+        (0.14, 1.24, 0.22, (0.40, 0.1, -0.25), 0.38),
+        (-0.18, 1.46, -0.16, (-0.34, -0.2, 0.32), 0.40),
+        (0.0, 1.12, -0.20, (-0.42, 0.0, 0.08), 0.34),
+    ]
+    for bx, by, bz, brot, blen in branch_tips:
+        mx, my, mz = bx * 0.5, (0.98 + by) * 0.5, bz * 0.5
+        b.cylinder((mx, my, mz), 0.014, 0.008, blen, "walnut", segs=6, rot=brot)
+        # Her dalın ucunda 16 kavisli gerçek botanik yaprak bıçağı
+        for k in range(16):
+            ang = (k / 16.0) * math.pi * 2.0 + rng.uniform(-0.2, 0.2)
+            tier = (k % 3) * 0.06
+            rad_off = 0.02 + (k % 4) * 0.035
+            lx = bx + math.cos(ang) * rad_off
+            ly = by - 0.10 + tier + rng.uniform(-0.04, 0.08)
+            lz = bz + math.sin(ang) * rad_off
+            pitch = rng.uniform(-0.45, 0.35)
+            roll = rng.uniform(-0.25, 0.25)
+            leaf_len = rng.uniform(0.14, 0.21)
+            leaf_w = leaf_len * 0.44
+            mk = "foliage_dark" if k % 2 == 0 else "foliage_light"
+            b.leaf_blade((lx, ly, lz), leaf_len, leaf_w, (pitch, ang, roll), mk)
     b.build_object(col)
 
 
@@ -640,14 +708,12 @@ def build_balcony_lounge(mats: Dict[str, bpy.types.Material], col: bpy.types.Col
         def lp(lx: float, ly: float, lz: float) -> Tuple[float, float, float]:
             return (cx + lx * cos_y + lz * sin_y, ly, -lx * sin_y + lz * cos_y)
 
-        # Teak ahşap kasa + yumuşak pahlı dış mekan minderleri
         b.box(lp(0, 0.14, 0), (0.80, 0.08, 0.78), "teak", bevel=0.012, rot=(0, yaw, 0))
         b.box(lp(0, 0.29, 0.02), (0.74, 0.20, 0.72), "boucle", bevel=0.045, segments=2, rot=(0, yaw, 0), smooth=True)
         b.box(lp(0, 0.56, -0.32), (0.78, 0.42, 0.10), "teak", bevel=0.015, rot=(-0.14, yaw, 0))
         b.box(lp(0, 0.56, -0.22), (0.68, 0.34, 0.14), "boucle_alt", bevel=0.04, segments=2, rot=(-0.16, yaw, 0), smooth=True)
         for sx in (-0.37, 0.37):
             b.box(lp(sx, 0.36, 0), (0.06, 0.44, 0.74), "teak", bevel=0.01, rot=(0, yaw, 0))
-    # Yuvarlak teak orta sehpa + sıcak balkon feneri
     b.cylinder((0.0, 0.36, 0.05), 0.38, 0.36, 0.05, "teak", segs=18)
     b.cylinder((0.0, 0.18, 0.05), 0.09, 0.14, 0.34, "charcoal", segs=12)
     b.cylinder((0.0, 0.49, 0.05), 0.075, 0.075, 0.20, "lamp_glow", segs=12)
@@ -656,19 +722,88 @@ def build_balcony_lounge(mats: Dict[str, bpy.types.Material], col: bpy.types.Col
 
 
 def build_curtain(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
+    """Çift katmanlı lüks perde: iç şeffaf keten tül + dış kenarlarda kalın fon perde."""
     b = AssetBuilder("ASSET_curtain", mats)
-    # Tavan rayı + sağ/sol kıvrımlı keten tül paneller (toplam 3.8m panoramik açıklık)
-    b.box((0.0, 2.81, 0.0), (4.10, 0.035, 0.055), "charcoal")
-    b.curtain_panel(-2.05, -1.18, 2.78, 0.0, "sheer", waves=6, amp=0.055)
-    b.curtain_panel(1.18, 2.05, 2.78, 0.0, "sheer", waves=6, amp=0.055)
+    b.box((0.0, 2.81, 0.0), (4.20, 0.04, 0.09), "charcoal")
+    # İç şeffaf tül kanatlar
+    b.curtain_panel(-1.82, -1.06, 2.78, 0.025, "sheer", waves=5, amp=0.048)
+    b.curtain_panel(1.06, 1.82, 2.78, 0.025, "sheer", waves=5, amp=0.048)
+    # Dış kenarlarda ağır sıcak taupe keten fon perdeler
+    b.curtain_panel(-2.12, -1.68, 2.78, -0.045, "blackout_drape", waves=4, amp=0.062)
+    b.curtain_panel(1.68, 2.12, 2.78, -0.045, "blackout_drape", waves=4, amp=0.062)
+    b.build_object(col)
+
+
+def build_accent_chair(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
+    """Konyak deri & ceviz iskeletli heykelsi tasarım berjer."""
+    b = AssetBuilder("ASSET_accent_chair", mats)
+    # Ceviz kolçak ve konik iskelet
+    for sx in (-0.36, 0.36):
+        b.box((sx, 0.56, 0.0), (0.055, 0.045, 0.68), "walnut", bevel=0.012)
+        b.cylinder((sx, 0.28, 0.28), 0.018, 0.024, 0.56, "walnut", segs=8, rot=(-0.10, 0, 0))
+        b.cylinder((sx, 0.28, -0.28), 0.018, 0.024, 0.56, "walnut", segs=8, rot=(0.14, 0, 0))
+    # Konyak deri oturma ve yatık sırt minderi
+    b.box((0.0, 0.37, 0.04), (0.68, 0.14, 0.64), "cognac_leather", bevel=0.042, segments=2, rot=(-0.08, 0, 0), smooth=True)
+    b.box((0.0, 0.68, -0.25), (0.68, 0.48, 0.13), "cognac_leather", bevel=0.042, segments=2, rot=(-0.22, 0, 0), smooth=True)
+    b.box((0.0, 0.53, -0.10), (0.44, 0.24, 0.11), "boucle", bevel=0.038, segments=2, rot=(-0.20, 0, 0), smooth=True)
+    b.build_object(col)
+
+
+def build_bookshelf(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
+    """Sıcak LED şeritli mimari ceviz & siyah çelik tasarım kitaplık."""
+    b = AssetBuilder("ASSET_bookshelf", mats)
+    w, d, h = 1.48, 0.36, 2.32
+    # Siyah çelik dikey dikmeler
+    for sx in (-w * 0.5, 0.0, w * 0.5):
+        for sz in (-d * 0.44, d * 0.44):
+            b.box((sx, h * 0.5, sz), (0.028, h, 0.028), "charcoal")
+    # 5 ceviz raf + her raf altında gizli sıcak LED
+    shelf_ys = (0.28, 0.78, 1.28, 1.78, 2.26)
+    for sy in shelf_ys:
+        b.box((0.0, sy, 0.0), (w + 0.02, 0.032, d), "walnut_light", bevel=0.005)
+        if sy > 0.5:
+            b.box((0.0, sy - 0.022, -d * 0.35), (w - 0.08, 0.012, 0.018), "led_warm")
+    # Küratörlü kitaplar & seramik objeler
+    b.box((-0.44, 0.94, 0.0), (0.045, 0.28, 0.22), "book_navy", bevel=0.003)
+    b.box((-0.38, 0.93, 0.0), (0.04, 0.26, 0.21), "linen", bevel=0.003)
+    b.box((-0.32, 0.95, 0.0), (0.048, 0.30, 0.22), "book_ochre", bevel=0.003)
+    b.cylinder((0.36, 0.92, 0.0), 0.09, 0.06, 0.24, "ceramic_white", segs=14)
+    b.box((0.36, 1.36, 0.0), (0.30, 0.08, 0.22), "travertine", bevel=0.008)
+    b.sphere((-0.36, 1.40, 0.0), (0.095, 0.095, 0.095), "ceramic_sand", subdiv=2)
+    b.box((-0.40, 1.92, 0.0), (0.05, 0.26, 0.21), "terracotta", bevel=0.003)
+    b.box((-0.33, 1.93, 0.0), (0.045, 0.28, 0.21), "book_navy", bevel=0.003)
+    b.cylinder((0.38, 1.92, 0.0), 0.075, 0.075, 0.24, "brass", segs=12)
+    b.build_object(col)
+
+
+def build_door_leaf(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
+    """Pirinç kollu, modern gizli derzli ceviz iç oda kapı kanadı (menteşe x=0)."""
+    b = AssetBuilder("ASSET_door_leaf", mats)
+    w, h, t = 0.86, 2.10, 0.042
+    b.box((w * 0.5, h * 0.5, 0.0), (w, h, t), "walnut", bevel=0.005, segments=1)
+    # Minimalist dikey pirinç kakma şerit + her iki yüzde kapı kolu
+    b.box((w * 0.78, h * 0.5, t * 0.5 + 0.002), (0.012, h - 0.16, 0.004), "brass")
+    b.box((w * 0.78, h * 0.5, -t * 0.5 - 0.002), (0.012, h - 0.16, 0.004), "brass")
+    for side in (-1.0, 1.0):
+        b.cylinder((w - 0.08, 1.02, side * (t * 0.5 + 0.025)), 0.024, 0.024, 0.05, "brass", segs=10, rot=(math.pi * 0.5, 0, 0))
+        b.box((w - 0.14, 1.02, side * (t * 0.5 + 0.055)), (0.13, 0.018, 0.018), "brass", bevel=0.004)
+    b.build_object(col)
+
+
+def build_wall_sconce(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
+    """Fırçalanmış pirinç & sıcak opal camlı mimari duvar apliği."""
+    b = AssetBuilder("ASSET_wall_sconce", mats)
+    b.box((0.0, 0.0, 0.015), (0.075, 0.24, 0.03), "brass", bevel=0.006)
+    b.cylinder((0.0, 0.0, 0.075), 0.032, 0.032, 0.34, "lamp_glow", segs=14)
+    b.cylinder((0.0, 0.175, 0.075), 0.036, 0.036, 0.02, "brass", segs=14)
+    b.cylinder((0.0, -0.175, 0.075), 0.036, 0.036, 0.02, "brass", segs=14)
     b.build_object(col)
 
 
 def build_wall_art(name: str, mat_key: str, mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     b = AssetBuilder(name, mats)
-    # Ceviz galeri çerçeve (1.64m × 0.94m) + derin gölge paspartu + Google Flow tuval
     w, h = 1.64, 0.94
-    t = 0.042
+    t = 0.044
     b.box((0.0, 0.0, -0.012), (w + 0.06, h + 0.06, 0.025), "walnut", bevel=0.005)
     b.box((0.0, h * 0.5 + 0.018, 0.012), (w + 0.06, 0.032, t), "walnut", bevel=0.004)
     b.box((0.0, -h * 0.5 - 0.018, 0.012), (w + 0.06, 0.032, t), "walnut", bevel=0.004)
@@ -680,7 +815,7 @@ def build_wall_art(name: str, mat_key: str, mats: Dict[str, bpy.types.Material],
 
 def parse_args() -> argparse.Namespace:
     argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-    parser = argparse.ArgumentParser(description="Vadi Rezidans Blender 5.3 Interior Asset Kit")
+    parser = argparse.ArgumentParser(description="Vadi Rezidans Blender 5.3 Ultra-Detail Interior Kit")
     parser.add_argument("--glb", default="public/models/interior-kit.glb")
     parser.add_argument("--blend", default="blender/vadi_interior_kit.blend")
     return parser.parse_args(argv)
@@ -711,6 +846,10 @@ def main() -> None:
     build_plant(mats, col)
     build_balcony_lounge(mats, col)
     build_curtain(mats, col)
+    build_accent_chair(mats, col)
+    build_bookshelf(mats, col)
+    build_door_leaf(mats, col)
+    build_wall_sconce(mats, col)
     build_wall_art("ASSET_art_living", "art_living", mats, col)
     build_wall_art("ASSET_art_bedroom", "art_bedroom", mats, col)
 

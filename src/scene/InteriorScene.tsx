@@ -134,13 +134,16 @@ function buildWallPieces(wall: WallSpec, ceilingH: number, index: number): {
 
 function syncInteriorPointLights(
   lampIntensity: number,
+  flicker: number,
   l1: PointLight | null,
   l2: PointLight | null,
   l3: PointLight | null,
+  hearth: PointLight | null,
 ): void {
   if (l1) l1.intensity = 1.6 + lampIntensity * 14
   if (l2) l2.intensity = 1.1 + lampIntensity * 11
   if (l3) l3.intensity = 1.0 + lampIntensity * 10
+  if (hearth) hearth.intensity = 1.2 + lampIntensity * 8.5 + flicker * 0.8
 }
 
 /**
@@ -211,24 +214,42 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
   const l1Ref = useRef<PointLight>(null)
   const l2Ref = useRef<PointLight>(null)
   const l3Ref = useRef<PointLight>(null)
+  const hearthRef = useRef<PointLight>(null)
   const lastLightKey = useRef('')
+  const flameTimeRef = useRef(0)
 
   const handleKitReady = useCallback((kit: PreparedInteriorKit | null) => {
     kitRef.current = kit
     lastLightKey.current = ''
   }, [])
 
-  // Güneş / akşam lamba parlaklığını React re-render tetiklemeden yalnızca değiştiğinde uygula.
-  useFrame(() => {
+  // Güneş, dış manzara geçişi ve şömine alevini React re-render tetiklemeden güncelle.
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1)
+    flameTimeRef.current += dt
     const st = useSimulatorStore.getState()
     const hour = st.cyclePlaying ? liveHourRef.current : st.timeOfDay
-    const key = `${Math.round(hour * 50)}-${st.season}`
-    if (key === lastLightKey.current) return
-    lastLightKey.current = key
     const solar = evaluateSolarState(hour, st.season)
-    syncInteriorPaletteLighting(resources.palette, solar.interiorGlowFactor, solar.isDaylight)
-    syncInteriorPointLights(solar.interiorGlowFactor, l1Ref.current, l2Ref.current, l3Ref.current)
-    if (kitRef.current) syncKitEmissives(kitRef.current, solar.interiorGlowFactor)
+    const key = `${Math.round(hour * 50)}-${st.season}`
+    if (key !== lastLightKey.current) {
+      lastLightKey.current = key
+      syncInteriorPaletteLighting(
+        resources.palette,
+        solar.interiorGlowFactor,
+        solar.isDaylight,
+        solar.sunElevationDeg,
+      )
+    }
+    const flicker = Math.sin(flameTimeRef.current * 6.8) * 0.35 + Math.sin(flameTimeRef.current * 12.7) * 0.2
+    syncInteriorPointLights(
+      solar.interiorGlowFactor,
+      flicker,
+      l1Ref.current,
+      l2Ref.current,
+      l3Ref.current,
+      hearthRef.current,
+    )
+    if (kitRef.current) syncKitEmissives(kitRef.current, solar.interiorGlowFactor, flameTimeRef.current)
   })
 
   const plan = useMemo(() => (unit ? getFloorPlanForLayout(unit.layout) : null), [unit])
@@ -252,6 +273,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
   const rotY = facingToRotationY(unit.facing)
   const balconyRoom = unit.hasBalcony ? plan.rooms.find((r) => r.id === 'balkon') : null
   const salonRoom = visibleRooms.find((r) => r.id === 'salon')
+  const tvSpec = visibleFurniture.find((f) => f.kind === 'tv_unit')
 
   const floorMaterialFor = (type: FloorMaterialType): MeshStandardMaterial => {
     if (type === 'oak') return P.oak
@@ -369,7 +391,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
       {/* Blender 5.3 Heykelsi Mobilyalar, Tül Perdeler ve Google Flow Galeri Tabloları */}
       <BlenderFurnitureLayer items={visibleFurniture} flowTextures={resources.flow} onKitReady={handleKitReady} />
 
-      {/* 1. şahıs yürüyüş modunda gerçek tavan + salon gizli LED havuzu + tavan spotları */}
+      {/* 1. şahıs yürüyüş modunda 2 kademeli asma tavan + gizli LED havuzu + siyah baffle gömme spotlar */}
       {interiorCameraMode === 'walk' && (
         <group>
           <mesh
@@ -380,33 +402,50 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
             receiveShadow
             castShadow
           />
-          {/* Salon gizli ışık tavan bandı (cove LED) */}
+          {/* Salon kademeli asma tavan çerçevesi + sıcak gizli LED bandı */}
           {salonRoom && (
-            <group position={[salonRoom.x, plan.ceilingHeight - 0.04, salonRoom.z]}>
-              <mesh position={[0, 0, -(salonRoom.d / 2 - 0.55)]} scale={[salonRoom.w - 1.1, 0.024, 0.04]} geometry={G.box} material={P.coveLed} />
-              <mesh position={[0, 0, salonRoom.d / 2 - 0.55]} scale={[salonRoom.w - 1.1, 0.024, 0.04]} geometry={G.box} material={P.coveLed} />
-              <mesh position={[-(salonRoom.w / 2 - 0.55), 0, 0]} scale={[0.04, 0.024, salonRoom.d - 1.1]} geometry={G.box} material={P.coveLed} />
-              <mesh position={[salonRoom.w / 2 - 0.55, 0, 0]} scale={[0.04, 0.024, salonRoom.d - 1.1]} geometry={G.box} material={P.coveLed} />
+            <group position={[salonRoom.x, plan.ceilingHeight - 0.055, salonRoom.z]}>
+              <mesh position={[0, 0.015, -(salonRoom.d / 2 - 0.28)]} scale={[salonRoom.w - 0.24, 0.09, 0.42]} geometry={G.box} material={P.bulkhead} />
+              <mesh position={[0, 0.015, salonRoom.d / 2 - 0.28]} scale={[salonRoom.w - 0.24, 0.09, 0.42]} geometry={G.box} material={P.bulkhead} />
+              <mesh position={[-(salonRoom.w / 2 - 0.28), 0.015, 0]} scale={[0.42, 0.09, salonRoom.d - 0.96]} geometry={G.box} material={P.bulkhead} />
+              <mesh position={[salonRoom.w / 2 - 0.28, 0.015, 0]} scale={[0.42, 0.09, salonRoom.d - 0.96]} geometry={G.box} material={P.bulkhead} />
+
+              <mesh position={[0, 0.02, -(salonRoom.d / 2 - 0.50)]} scale={[salonRoom.w - 0.98, 0.024, 0.036]} geometry={G.box} material={P.coveLed} />
+              <mesh position={[0, 0.02, salonRoom.d / 2 - 0.50]} scale={[salonRoom.w - 0.98, 0.024, 0.036]} geometry={G.box} material={P.coveLed} />
+              <mesh position={[-(salonRoom.w / 2 - 0.50), 0.02, 0]} scale={[0.036, 0.024, salonRoom.d - 0.98]} geometry={G.box} material={P.coveLed} />
+              <mesh position={[salonRoom.w / 2 - 0.50, 0.02, 0]} scale={[0.036, 0.024, salonRoom.d - 0.98]} geometry={G.box} material={P.coveLed} />
             </group>
           )}
+          {/* Her odada siyah baffle çerçeveli gömme mimari tavan spotları */}
           {visibleRooms
             .filter((r) => r.id !== 'balkon')
             .map((room) => (
-              <mesh
-                key={`spot-${room.id}`}
-                position={[room.x, plan.ceilingHeight - 0.01, room.z]}
-                scale={[0.11, 0.025, 0.11]}
-                geometry={G.cyl}
-                material={P.ceilingSpot}
-              />
+              <group key={`spot-${room.id}`} position={[room.x, plan.ceilingHeight - 0.01, room.z]}>
+                <mesh scale={[0.125, 0.018, 0.125]} geometry={G.cyl} material={P.spotTrim} />
+                <mesh position={[0, -0.005, 0]} scale={[0.095, 0.016, 0.095]} geometry={G.cyl} material={P.ceilingSpot} />
+              </group>
             ))}
+
+          {/* 360° Fotogerçekçi Çayyolu / Ankara Gündüz & Gece Pencere Manzarası (Google Flow) */}
+          <mesh position={[0, 2.8, 0]} geometry={G.vistaOuter} material={P.vistaDay} raycast={() => null} />
+          <mesh position={[0, 2.8, 0]} geometry={G.vistaInner} material={P.vistaNight} raycast={() => null} />
         </group>
       )}
 
-      {/* İç mekân sıcak akşam/alacakaranlık noktasal aydınlatmaları */}
+      {/* İç mekân sıcak akşam/alacakaranlık noktasal aydınlatmaları + bio-etanol şömine ışığı */}
       <pointLight ref={l1Ref} position={[-2.2, 2.55, 1.2]} color="#ffcf8c" intensity={1.6} distance={14} decay={1.8} />
       <pointLight ref={l2Ref} position={[2.8, 2.55, 1.4]} color="#ffcf8c" intensity={1.1} distance={12} decay={1.8} />
       <pointLight ref={l3Ref} position={[-2.0, 2.5, -2.8]} color="#ffd9a0" intensity={1.0} distance={11} decay={1.8} />
+      {tvSpec && (
+        <pointLight
+          ref={hearthRef}
+          position={[tvSpec.x - 0.45, 0.52, tvSpec.z]}
+          color="#ff923b"
+          intensity={1.5}
+          distance={6.5}
+          decay={2}
+        />
+      )}
 
       {/* Dış ufuk zemini */}
       <mesh

@@ -161,6 +161,7 @@ export function createProceduralTextures(): ProceduralTextureSet {
 export interface InteriorTextureSet {
   oakMap: CanvasTexture
   oakBump: CanvasTexture
+  wallPlasterBump: CanvasTexture
   marbleMap: CanvasTexture
   ceramicMap: CanvasTexture
   deckMap: CanvasTexture
@@ -274,10 +275,27 @@ export function createInteriorTextures(): InteriorTextureSet {
   })
   rugMap.colorSpace = 'srgb'
 
-  const all: Texture[] = [oakMap, oakBump, marbleMap, ceramicMap, deckMap, rugMap]
+  // 6) İnce Venedik kireç sıva duvar mikro kabartması (limewash)
+  const wallPlasterBump = createCanvasTexture(128, 4.0, (ctx, s) => {
+    fillGrain(ctx, s, 981, 134, 34)
+    const rand = makeRng(982)
+    for (let i = 0; i < 18; i++) {
+      const rx = rand() * s
+      const ry = rand() * s
+      const rad = 16 + rand() * 30
+      const shade = 115 + Math.floor(rand() * 35)
+      ctx.fillStyle = `rgba(${shade},${shade},${shade},0.16)`
+      ctx.beginPath()
+      ctx.arc(rx, ry, rad, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  })
+
+  const all: Texture[] = [oakMap, oakBump, wallPlasterBump, marbleMap, ceramicMap, deckMap, rugMap]
   return {
     oakMap,
     oakBump,
+    wallPlasterBump,
     marbleMap,
     ceramicMap,
     deckMap,

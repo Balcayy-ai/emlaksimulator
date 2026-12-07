@@ -1,15 +1,47 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useKeyboardShortcuts, useProjectLoader, useUrlSync } from './app/hooks'
+import { floorLabel } from './domain/units'
 import { SceneOverlay } from './scene/SceneOverlay'
 import { SimulatorCanvas } from './scene/SimulatorCanvas'
-import { useSimulatorStore } from './store/useSimulatorStore'
+import { useSelectedUnit, useSimulatorStore } from './store/useSimulatorStore'
 import { CommandPalette } from './ui/CommandPalette'
 import { ControlBar } from './ui/ControlBar'
-import { InteriorControlDock, InteriorHud } from './ui/InteriorHud'
 import { SolarPanel } from './ui/SolarPanel'
 import { TopBar } from './ui/TopBar'
 import { UnitDetailPanel } from './ui/UnitDetailPanel'
 import { UnitTable } from './ui/UnitTable'
+
+const LazyInteriorHud = lazy(() =>
+  import('./ui/InteriorHud').then((m) => ({ default: m.InteriorHud })),
+)
+const LazyInteriorControlDock = lazy(() =>
+  import('./ui/InteriorHud').then((m) => ({ default: m.InteriorControlDock })),
+)
+
+function InteriorLoadingOverlay() {
+  const unit = useSelectedUnit()
+  const interiorLoading = useSimulatorStore((s) => s.interiorLoading)
+  const viewMode = useSimulatorStore((s) => s.viewMode)
+
+  if (viewMode !== 'interior' || !interiorLoading) return null
+
+  return (
+    <div className="interior-loader" role="status" aria-live="polite">
+      <div className="interior-loader-card">
+        <div className="interior-spinner" aria-hidden="true" />
+        <div className="interior-loader-copy">
+          {unit && (
+            <span className="mono-kicker">
+              {unit.blockId} Blok · {floorLabel(unit.floor)} · {unit.layout}
+            </span>
+          )}
+          <strong>{unit ? `Daire ${unit.number} hazırlanıyor…` : 'İç mekân hazırlanıyor…'}</strong>
+          <span>3D oda geometrisi ve güneş ışığı tek daire için yükleniyor</span>
+        </div>
+      </div>
+    </div>
+  )
+}
 
 export default function App() {
   useProjectLoader()
@@ -46,13 +78,22 @@ export default function App() {
             <UnitDetailPanel />
           </>
         ) : (
-          <InteriorHud />
+          <Suspense fallback={null}>
+            <LazyInteriorHud />
+          </Suspense>
         )}
         <footer className="bottom-bar">
-          {viewMode === 'exterior' ? <ControlBar /> : <InteriorControlDock />}
+          {viewMode === 'exterior' ? (
+            <ControlBar />
+          ) : (
+            <Suspense fallback={null}>
+              <LazyInteriorControlDock />
+            </Suspense>
+          )}
           <SolarPanel />
         </footer>
       </div>
+      <InteriorLoadingOverlay />
       {commandOpen && <CommandPalette onClose={() => setCommandOpen(false)} />}
       {loadState === 'loading' && <div className="overlay-msg">Proje hazırlanıyor…</div>}
       {loadState === 'error' && (

@@ -17,6 +17,7 @@ interface SimulatorState {
   unitsById: Map<UnitId, Unit>
 
   viewMode: ViewMode
+  interiorLoading: boolean
   interiorCameraMode: InteriorCameraMode
   activeRoomId: string | null
   /** Aynı odaya tekrar tıklandığında kamerayı yeniden hizalar. */
@@ -48,6 +49,7 @@ interface SimulatorState {
   selectUnit: (id: UnitId | null) => void
   focusBlock: (blockId: string) => void
   enterInterior: (unitId?: UnitId) => void
+  setInteriorReady: () => void
   exitInterior: () => void
   setInteriorCameraMode: (mode: InteriorCameraMode) => void
   selectRoom: (roomId: string, switchToWalk?: boolean) => void
@@ -70,6 +72,7 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
   project: null,
   unitsById: new Map(),
   viewMode: 'exterior',
+  interiorLoading: false,
   interiorCameraMode: 'dollhouse',
   activeRoomId: null,
   roomFocusRequest: 0,
@@ -128,14 +131,19 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
       activeBlockId: unit.blockId,
       hoveredUnitId: null,
       viewMode: 'interior',
+      interiorLoading: true,
       interiorCameraMode: 'dollhouse',
       activeRoomId: plan.defaultRoomId,
       roomFocusRequest: s.roomFocusRequest + 1,
     }))
   },
+  setInteriorReady: () => {
+    if (get().interiorLoading) set({ interiorLoading: false })
+  },
   exitInterior: () =>
     set({
       viewMode: 'exterior',
+      interiorLoading: false,
       activeRoomId: null,
       hoveredUnitId: null,
     }),

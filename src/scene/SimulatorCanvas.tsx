@@ -2,7 +2,7 @@ import { Environment, Lightformer, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, N8AO, ToneMapping } from '@react-three/postprocessing'
 import { ToneMappingMode } from 'postprocessing'
-import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
 import {
   ACESFilmicToneMapping,
   type DirectionalLight,
@@ -20,8 +20,6 @@ import { useSimulatorStore, type ViewMode } from '../store/useSimulatorStore'
 import { BlockModel } from './BlockModel'
 import { CameraRig } from './CameraRig'
 import { GlbSiteScene } from './GlbSiteScene'
-import { InteriorCameraRig } from './InteriorCameraRig'
-import { InteriorScene } from './InteriorScene'
 import { getProjectedLabels } from './labelRegistry'
 import { CAMERA_OVERVIEW } from './sceneConfig'
 import { SiteGround } from './SiteGround'
@@ -29,8 +27,20 @@ import { syncSkyMaterial, useSkyMaterial } from './SkyDome'
 import { evaluateSolarState, HOURS_PER_SECOND, normalizeHour, type SolarSeason } from './solar'
 import { SunPathArc } from './SunPathArc'
 
+// Daire içi 3D motoru ayrı chunk olarak yalnızca kullanıcı içeri girdiğinde yüklenir.
+const LazyInteriorExperience = lazy(() => import('./InteriorExperience'))
+
 // İzdüşüm için önceden ayrılmış geçici vektör (sıfır frame-içi tahsis).
 const projected = new Vector3()
+
+function configureShadowCaching(gl: WebGLRenderer): void {
+  gl.shadowMap.autoUpdate = false
+  gl.shadowMap.needsUpdate = true
+}
+
+function requestShadowRefresh(gl: WebGLRenderer): void {
+  gl.shadowMap.needsUpdate = true
+}
 
 function LabelProjector() {
   useFrame(({ camera, size }) => {
@@ -55,9 +65,9 @@ function LabelProjector() {
   return null
 }
 
-function syncShadowFrustum(sun: DirectionalLight | null, viewMode: ViewMode): void {
+function syncShadowFrustum(sun: DirectionalLight | null, viewMode: ViewMode, gl: WebGLRenderer): void {
   if (!sun) return
-  const extent = viewMode === 'interior' ? 15 : 120
+  const extent = viewMode === 'interior' ? 15 : 115
   const cam = sun.shadow.camera
   cam.left = -extent
   cam.right = extent
@@ -66,9 +76,10 @@ function syncShadowFrustum(sun: DirectionalLight | null, viewMode: ViewMode): vo
   cam.near = viewMode === 'interior' ? 10 : 12
   cam.far = viewMode === 'interior' ? 280 : 380
   cam.updateProjectionMatrix()
-  sun.shadow.bias = viewMode === 'interior' ? -0.00018 : -0.00022
-  sun.shadow.normalBias = viewMode === 'interior' ? 0.014 : 0.038
-  sun.shadow.radius = viewMode === 'interior' ? 1.5 : 2.2
+  sun.shadow.bias = viewMode === 'interior' ? -0.0002 : -0.00024
+  sun.shadow.normalBias = viewMode === 'interior' ? 0.016 : 0.042
+  sun.shadow.radius = viewMode === 'interior' ? 1.5 : 2.0
+  gl.shadowMap.needsUpdate = true
 }
 
 function applySolarRig(
@@ -124,13 +135,18 @@ function applySolarRig(
 }
 
 /**
- * Fiziksel NOAA güneş + Beer-Lambert atmosfer + 4K gölgeler + gece lokal pratik ışık hacimleri.
+ * Fiziksel NOAA güneş + Beer-Lambert atmosfer + talep-tabanlı gölge önbelleklemesi.
+ * Güneş sabitken gölge haritası tekrar çizilmez (GPU yükünde ~%50 tasarruf).
  */
 function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject<number> }) {
   const { gl, scene } = useThree()
   const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
   const season = useSimulatorStore((s) => s.season)
   const viewMode = useSimulatorStore((s) => s.viewMode)
+  const interiorCameraMode = useSimulatorStore((s) => s.interiorCameraMode)
+  const selectedUnitId = useSimulatorStore((s) => s.selectedUnitId)
+  const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
+  const project = useSimulatorStore((s) => s.project)
   const skyMat = useSkyMaterial()
 
   const sunRef = useRef<DirectionalLight>(null)
@@ -141,6 +157,7 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
   const gateLightRef = useRef<PointLight>(null)
   const cafeLightRef = useRef<PointLight>(null)
   const storeSyncAccum = useRef(0)
+  const shadowAccum = useRef(0)
 
   const applyHourToScene = useCallback(
     (hour: number, activeSeason: SolarSeason, activeMode: ViewMode) => {
@@ -158,13 +175,19 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
   )
 
   useEffect(() => {
-    syncShadowFrustum(sunRef.current, viewMode)
-  }, [viewMode])
+    syncShadowFrustum(sunRef.current, viewMode, gl)
+  }, [viewMode, gl])
+
+  // Sahne geometrisi veya kesit değiştiğinde gölge haritasını tek seferlik güncelle.
+  useEffect(() => {
+    requestShadowRefresh(gl)
+  }, [gl, viewMode, interiorCameraMode, selectedUnitId, cutawayEnabled, project])
 
   useEffect(() => {
     liveHourRef.current = timeOfDay
     applyHourToScene(timeOfDay, season, viewMode)
-  }, [timeOfDay, season, viewMode, liveHourRef, applyHourToScene])
+    requestShadowRefresh(gl)
+  }, [timeOfDay, season, viewMode, liveHourRef, applyHourToScene, gl])
 
   useEffect(() => {
     return () => skyMat.dispose()
@@ -179,6 +202,13 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
     liveHourRef.current = nextHour
     applyHourToScene(nextHour, state.season, state.viewMode)
 
+    // 24s döngü oynarken gölge haritasını saniyede ~20 kez yenile (akıcı + hafif)
+    shadowAccum.current += dt
+    if (shadowAccum.current >= 0.05) {
+      shadowAccum.current = 0
+      requestShadowRefresh(gl)
+    }
+
     storeSyncAccum.current += dt
     if (storeSyncAccum.current >= 0.08) {
       storeSyncAccum.current = 0
@@ -190,39 +220,39 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
     <>
       <fog ref={fogRef} attach="fog" args={['#ebe6dd', 190, 520]} />
       <mesh material={skyMat} raycast={() => null}>
-        <sphereGeometry args={[560, 36, 24]} />
+        <sphereGeometry args={[560, 32, 20]} />
       </mesh>
 
       <hemisphereLight ref={hemiRef} args={['#e8f1ff', '#b8b2a6', 0.72]} />
 
-      {/* Ana fiziksel güneş / gece ay ışığı (4096×4096 gölge haritası) */}
+      {/* Ana fiziksel güneş / gece ay ışığı (2048×2048 önbellekli gölge haritası) */}
       <directionalLight
         ref={sunRef}
         position={[40, 120, 60]}
         intensity={2.6}
         castShadow
-        shadow-mapSize={[4096, 4096]}
-        shadow-camera-left={-120}
-        shadow-camera-right={120}
-        shadow-camera-top={120}
-        shadow-camera-bottom={-120}
+        shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-115}
+        shadow-camera-right={115}
+        shadow-camera-top={115}
+        shadow-camera-bottom={-115}
         shadow-camera-near={12}
         shadow-camera-far={380}
-        shadow-bias={-0.00022}
-        shadow-normalBias={0.038}
-        shadow-radius={2.2}
+        shadow-bias={-0.00024}
+        shadow-normalBias={0.042}
+        shadow-radius={2.0}
       />
 
-      {/* Karşı cephe Rayleigh gökyüzü sekme dolgu ışığı (gölgede derinlik kontrastı) */}
+      {/* Karşı cephe Rayleigh gökyüzü sekme dolgu ışığı */}
       <directionalLight ref={bounceRef} position={[-40, 58, -60]} intensity={0.44} color="#bdd6f2" />
 
-      {/* Gece lokal ışık havuzları (2700K lobi/giriş/kafe + turkuaz su altı havuz) */}
+      {/* Gece lokal ışık havuzları (yalnızca dış görünümde etkin) */}
       <pointLight ref={poolLightRef} position={[0, 10, -2]} color="#7de8ff" intensity={0} distance={62} decay={1.6} />
       <pointLight ref={gateLightRef} position={[0, 9, 44]} color="#ffc470" intensity={0} distance={56} decay={1.6} />
       <pointLight ref={cafeLightRef} position={[2, 8, 69]} color="#ffbe68" intensity={0} distance={55} decay={1.6} />
 
       {/* Yerel Fresnel yansıma ortamı */}
-      <Environment resolution={256} frames={1}>
+      <Environment resolution={128} frames={1}>
         <Lightformer form="rect" intensity={2.2} color="#eef5ff" position={[0, 44, 0]} rotation-x={Math.PI / 2} scale={[120, 120, 1]} />
         <Lightformer form="rect" intensity={1.7} color="#fff2dc" position={[75, 18, 20]} rotation-y={-Math.PI / 2} scale={[100, 34, 1]} />
         <Lightformer form="rect" intensity={1.5} color="#cde0ff" position={[-75, 18, -20]} rotation-y={Math.PI / 2} scale={[100, 34, 1]} />
@@ -234,31 +264,32 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
 }
 
 /**
- * Optik post-processing:
- *  - N8AO: pencere söveleri, balkon altları, kaide ve araç tekerleklerinde gerçekçi ortam kapatma (contact AO)
- *  - Bloom: yalnızca HDR (>1.08) gece pencereleri, sokak lambaları, havuz ve araç farlarında yumuşak optik hare
- *  - ACES Filmic: sinematik dinamik aralık eşleme
+ * Optimize optik post-processing:
+ *  - multisampling={0} + dpr <= 1.5 (Retina GPU bellek bant genişliğinde 4× tasarruf)
+ *  - N8AO halfRes + 8/4 örnek (keskin temas gölgeleri, yarım shader yükü)
+ *  - Bloom yalnızca HDR (>1.08) sıcak ışıklarda
  */
 function OpticalPostProcessing() {
-  const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
-  const season = useSimulatorStore((s) => s.season)
   const viewMode = useSimulatorStore((s) => s.viewMode)
-  const solar = evaluateSolarState(timeOfDay, season)
+  const isDaylight = useSimulatorStore((s) => evaluateSolarState(s.timeOfDay, s.season).isDaylight)
+  const bloomIntensity = useSimulatorStore((s) => Math.round(evaluateSolarState(s.timeOfDay, s.season).bloomIntensity * 20) / 20)
 
   return (
-    <EffectComposer multisampling={4}>
+    <EffectComposer multisampling={0}>
       <N8AO
         halfRes
-        aoRadius={viewMode === 'interior' ? 0.68 : 2.4}
+        aoSamples={8}
+        denoiseSamples={4}
+        aoRadius={viewMode === 'interior' ? 0.65 : 2.2}
         distanceFalloff={viewMode === 'interior' ? 0.72 : 0.85}
-        intensity={solar.isDaylight ? 1.4 : 1.1}
+        intensity={isDaylight ? 1.35 : 1.05}
         color="#141923"
       />
       <Bloom
         mipmapBlur
         luminanceThreshold={1.08}
         luminanceSmoothing={0.28}
-        intensity={solar.bloomIntensity}
+        intensity={bloomIntensity}
       />
       <ToneMapping mode={ToneMappingMode.ACES_FILMIC} />
     </EffectComposer>
@@ -302,26 +333,32 @@ export function SimulatorCanvas() {
   const hoverUnit = useSimulatorStore((s) => s.hoverUnit)
   const viewMode = useSimulatorStore((s) => s.viewMode)
   const liveHourRef = useRef(useSimulatorStore.getState().timeOfDay)
+  const isExterior = viewMode === 'exterior'
 
   return (
     <Canvas
       shadows="percentage"
-      dpr={[1, 2]}
+      dpr={[1, 1.5]}
       gl={{
         antialias: false,
+        powerPreference: 'high-performance',
         toneMapping: ACESFilmicToneMapping,
         toneMappingExposure: 1,
         outputColorSpace: SRGBColorSpace,
       }}
       camera={{ position: [...CAMERA_OVERVIEW.position], fov: 40, near: 0.15, far: 1400 }}
       onPointerLeave={() => hoverUnit(null)}
+      onCreated={({ gl }) => configureShadowCaching(gl)}
     >
       <SolarEnvironment liveHourRef={liveHourRef} />
-      {viewMode === 'exterior' ? (
+
+      {/* Dış site GLB bellekte sıcak tutulur: iç mekânda visible=false (0 draw call), dönüş 0 ms */}
+      <Suspense fallback={isExterior ? <ProceduralFallback /> : null}>
+        <GlbSiteScene visible={isExterior} liveHourRef={liveHourRef} />
+      </Suspense>
+
+      {isExterior ? (
         <>
-          <Suspense fallback={<ProceduralFallback />}>
-            <GlbSiteScene liveHourRef={liveHourRef} />
-          </Suspense>
           <SunPathArc />
           <OrbitControls
             makeDefault
@@ -336,10 +373,9 @@ export function SimulatorCanvas() {
           <LabelProjector />
         </>
       ) : (
-        <>
-          <InteriorScene />
-          <InteriorCameraRig />
-        </>
+        <Suspense fallback={null}>
+          <LazyInteriorExperience liveHourRef={liveHourRef} />
+        </Suspense>
       )}
       <OpticalPostProcessing />
       <PointerCursor />

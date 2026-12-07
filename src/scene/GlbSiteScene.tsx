@@ -447,14 +447,16 @@ function advanceWaterRipples(indexed: IndexedScene, dt: number): void {
 
 interface GlbSiteSceneProps {
   url?: string
+  visible?: boolean
   liveHourRef: React.MutableRefObject<number>
 }
 
 /**
  * Blender 5.3'ten üretilen mimari + çevre `.glb` sahnesini yükler, prosedürel PBR mikro dokuları
  * uygular, havuz suyunu canlandırır ve 24 saatlik güneş motoruyla gece/gündüz ışıklarını sürer.
+ * İç mekân moduna geçildiğinde `visible={false}` ile bellekte sıcak tutulur (dönüş 0 ms).
  */
-export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSceneProps) {
+export function GlbSiteScene({ url = DEFAULT_GLB_PATH, visible = true, liveHourRef }: GlbSiteSceneProps) {
   const gltf = useGLTF(url)
   const indexed = useMemo(() => prepareIndexedScene(gltf.scene), [gltf.scene])
 
@@ -486,6 +488,7 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSce
 
   // Havuz suyu dalga kaydırması + zaman döngüsü açıkken anlık akıcı pencere/lamba geçişi
   useFrame((_, delta) => {
+    if (!visible) return
     const dt = Math.min(delta, 0.1)
     advanceWaterRipples(indexed, dt)
     const st = useSimulatorStore.getState()
@@ -495,6 +498,7 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSce
   })
 
   const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
+    if (!visible) return
     const id = resolveUnitIdFromHit(e.object)
     if (!id) {
       if (useSimulatorStore.getState().hoveredUnitId !== null) hoverUnit(null)
@@ -505,6 +509,7 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSce
   }
 
   const onClick = (e: ThreeEvent<MouseEvent>) => {
+    if (!visible) return
     const id = resolveUnitIdFromHit(e.object)
     if (!id) return
     e.stopPropagation()
@@ -512,15 +517,15 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSce
   }
 
   return (
-    <>
+    <group visible={visible}>
       <primitive
         object={indexed.root}
         onPointerMove={onPointerMove}
         onPointerOut={() => hoverUnit(null)}
         onClick={onClick}
       />
-      <SelectedUnitFrame />
-    </>
+      {visible && <SelectedUnitFrame />}
+    </group>
   )
 }
 

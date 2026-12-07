@@ -55,9 +55,13 @@ describe('useSimulatorStore', () => {
     useSimulatorStore.getState().enterInterior('B-29')
     let s = useSimulatorStore.getState()
     expect(s.viewMode).toBe('interior')
+    expect(s.interiorLoading).toBe(true)
     expect(s.selectedUnitId).toBe('B-29')
     expect(s.activeRoomId).toBe('salon')
     expect(s.interiorCameraMode).toBe('dollhouse')
+
+    useSimulatorStore.getState().setInteriorReady()
+    expect(useSimulatorStore.getState().interiorLoading).toBe(false)
 
     useSimulatorStore.getState().selectRoom('ebeveyn', true)
     s = useSimulatorStore.getState()
@@ -67,6 +71,7 @@ describe('useSimulatorStore', () => {
     useSimulatorStore.getState().exitInterior()
     s = useSimulatorStore.getState()
     expect(s.viewMode).toBe('exterior')
+    expect(s.interiorLoading).toBe(false)
     expect(s.selectedUnitId).toBe('B-29')
   })
 })

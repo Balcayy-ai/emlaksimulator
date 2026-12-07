@@ -5,6 +5,7 @@ import { SimulatorCanvas } from './scene/SimulatorCanvas'
 import { useSimulatorStore } from './store/useSimulatorStore'
 import { CommandPalette } from './ui/CommandPalette'
 import { ControlBar } from './ui/ControlBar'
+import { InteriorControlDock, InteriorHud } from './ui/InteriorHud'
 import { SolarPanel } from './ui/SolarPanel'
 import { TopBar } from './ui/TopBar'
 import { UnitDetailPanel } from './ui/UnitDetailPanel'
@@ -18,6 +19,7 @@ export default function App() {
   const [commandOpen, setCommandOpen] = useState(false)
   const loadState = useSimulatorStore((s) => s.loadState)
   const loadError = useSimulatorStore((s) => s.loadError)
+  const viewMode = useSimulatorStore((s) => s.viewMode)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -36,12 +38,18 @@ export default function App() {
         <SimulatorCanvas />
       </div>
       <SceneOverlay />
-      <div className="ui-layer">
-        <TopBar onOpenSearch={() => setCommandOpen(true)} />
-        <UnitTable />
-        <UnitDetailPanel />
+      <div className={`ui-layer ${viewMode === 'interior' ? 'is-interior' : ''}`}>
+        {viewMode === 'exterior' ? (
+          <>
+            <TopBar onOpenSearch={() => setCommandOpen(true)} />
+            <UnitTable />
+            <UnitDetailPanel />
+          </>
+        ) : (
+          <InteriorHud />
+        )}
         <footer className="bottom-bar">
-          <ControlBar />
+          {viewMode === 'exterior' ? <ControlBar /> : <InteriorControlDock />}
           <SolarPanel />
         </footer>
       </div>

@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import { EMPTY_FILTER, type UnitFilter } from '../domain/filters'
+import { getFloorPlanForLayout } from '../domain/floorPlans'
 import type { Project, Unit, UnitId } from '../domain/types'
 import { indexUnits } from '../domain/units'
 import type { SolarSeason } from '../scene/solar'
 
 export type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 
-/** İleride 'interior' (daire içi gezinti) eklenecek. */
-export type ViewMode = 'exterior'
+export type ViewMode = 'exterior' | 'interior'
+export type InteriorCameraMode = 'dollhouse' | 'walk'
 
 interface SimulatorState {
   loadState: LoadState
@@ -16,6 +17,11 @@ interface SimulatorState {
   unitsById: Map<UnitId, Unit>
 
   viewMode: ViewMode
+  interiorCameraMode: InteriorCameraMode
+  activeRoomId: string | null
+  /** Aynı odaya tekrar tıklandığında kamerayı yeniden hizalar. */
+  roomFocusRequest: number
+
   /** Simüle edilen gün saati (0..24, örn. 12.8 = 12:48). */
   timeOfDay: number
   /** Mevsimsel güneş eğimi (Yaz / Bahar / Kış). */
@@ -24,6 +30,7 @@ interface SimulatorState {
   showSunPath: boolean
   /** 1 dakikada 24 saatlik zaman döngüsü oynatılıyor mu? */
   cyclePlaying: boolean
+
   /** Tabloda açık olan / kameranın odaklandığı blok. */
   activeBlockId: string | null
   hoveredUnitId: UnitId | null
@@ -31,7 +38,6 @@ interface SimulatorState {
   /** Seçili dairenin üstündeki katları gizle (isteğe bağlı kat kesiti, varsayılan kapalı). */
   cutawayEnabled: boolean
   filter: UnitFilter
-  /** Artan sayaçlar: aynı hedefe tekrar odaklanabilmeyi sağlar. */
   blockFocusRequest: number
   overviewRequest: number
 
@@ -41,6 +47,11 @@ interface SimulatorState {
   hoverUnit: (id: UnitId | null) => void
   selectUnit: (id: UnitId | null) => void
   focusBlock: (blockId: string) => void
+  enterInterior: (unitId?: UnitId) => void
+  exitInterior: () => void
+  setInteriorCameraMode: (mode: InteriorCameraMode) => void
+  selectRoom: (roomId: string, switchToWalk?: boolean) => void
+  setActiveRoom: (roomId: string) => void
   setCutaway: (enabled: boolean) => void
   setTimeOfDay: (hour: number) => void
   setSeason: (season: SolarSeason) => void
@@ -59,6 +70,9 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
   project: null,
   unitsById: new Map(),
   viewMode: 'exterior',
+  interiorCameraMode: 'dollhouse',
+  activeRoomId: null,
+  roomFocusRequest: 0,
   timeOfDay: 12.8,
   season: 'summer',
   showSunPath: false,
@@ -103,6 +117,43 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
       blockFocusRequest: s.blockFocusRequest + 1,
     }))
   },
+  enterInterior: (unitId) => {
+    const targetId = unitId ?? get().selectedUnitId
+    if (!targetId) return
+    const unit = get().unitsById.get(targetId)
+    if (!unit) return
+    const plan = getFloorPlanForLayout(unit.layout)
+    set((s) => ({
+      selectedUnitId: unit.id,
+      activeBlockId: unit.blockId,
+      hoveredUnitId: null,
+      viewMode: 'interior',
+      interiorCameraMode: 'dollhouse',
+      activeRoomId: plan.defaultRoomId,
+      roomFocusRequest: s.roomFocusRequest + 1,
+    }))
+  },
+  exitInterior: () =>
+    set({
+      viewMode: 'exterior',
+      activeRoomId: null,
+      hoveredUnitId: null,
+    }),
+  setInteriorCameraMode: (interiorCameraMode) =>
+    set((s) => ({
+      interiorCameraMode,
+      roomFocusRequest: s.roomFocusRequest + 1,
+    })),
+  selectRoom: (roomId, switchToWalk = false) =>
+    set((s) => ({
+      activeRoomId: roomId,
+      interiorCameraMode: switchToWalk ? 'walk' : s.interiorCameraMode,
+      roomFocusRequest: s.roomFocusRequest + 1,
+    })),
+  setActiveRoom: (roomId) => {
+    if (get().activeRoomId !== roomId) set({ activeRoomId: roomId })
+  },
+
   setCutaway: (enabled) => set({ cutawayEnabled: enabled }),
   setTimeOfDay: (hour) => {
     const wrapped = ((hour % 24) + 24) % 24
@@ -116,7 +167,12 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
   toggleCyclePlaying: () => set((s) => ({ cyclePlaying: !s.cyclePlaying })),
   setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
   resetFilter: () => set({ filter: EMPTY_FILTER }),
-  requestOverview: () => set((s) => ({ selectedUnitId: null, overviewRequest: s.overviewRequest + 1 })),
+  requestOverview: () =>
+    set((s) => ({
+      viewMode: 'exterior',
+      selectedUnitId: null,
+      overviewRequest: s.overviewRequest + 1,
+    })),
 }))
 
 /** Seçili daire nesnesi (yoksa null). */

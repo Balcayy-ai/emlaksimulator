@@ -157,3 +157,133 @@ export function createProceduralTextures(): ProceduralTextureSet {
     },
   }
 }
+
+export interface InteriorTextureSet {
+  oakMap: CanvasTexture
+  oakBump: CanvasTexture
+  marbleMap: CanvasTexture
+  ceramicMap: CanvasTexture
+  deckMap: CanvasTexture
+  rugMap: CanvasTexture
+  dispose: () => void
+}
+
+/** Daire içi gezinti için meşe parke, mermer, seramik, deck ve dokuma halı PBR dokuları. */
+export function createInteriorTextures(): InteriorTextureSet {
+  // 1) Sıcak Avrupa meşe lamine parke
+  const oakMap = createCanvasTexture(256, 3.2, (ctx, s) => {
+    const rand = makeRng(701)
+    const rows = 8
+    const rowH = s / rows
+    for (let r = 0; r < rows; r++) {
+      const y = r * rowH
+      const offset = ((r * 83) % s)
+      const tones = ['#c9a67d', '#c19c71', '#cfa981', '#b99368']
+      ctx.fillStyle = tones[r % tones.length]
+      ctx.fillRect(0, y, s, rowH)
+      // İnce ahşap damarları
+      for (let g = 0; g < 10; g++) {
+        const gy = y + rand() * rowH
+        ctx.fillStyle = `rgba(92, 62, 34, ${0.06 + rand() * 0.08})`
+        ctx.fillRect(0, gy, s, 1 + rand())
+      }
+      // Yatay ve şaşırtmalı dikey parke derzi
+      ctx.fillStyle = 'rgba(72, 48, 26, 0.34)'
+      ctx.fillRect(0, y, s, 1.5)
+      ctx.fillRect(offset, y, 1.5, rowH)
+    }
+  })
+  oakMap.colorSpace = 'srgb'
+
+  const oakBump = createCanvasTexture(256, 3.2, (ctx, s) => {
+    fillGrain(ctx, s, 702, 145, 22)
+    const rows = 8
+    const rowH = s / rows
+    ctx.fillStyle = '#3a3a3a'
+    for (let r = 0; r < rows; r++) {
+      const y = r * rowH
+      ctx.fillRect(0, y, s, 2)
+      ctx.fillRect((r * 83) % s, y, 2, rowH)
+    }
+  })
+
+  // 2) Calacatta sıcak mermer karo
+  const marbleMap = createCanvasTexture(256, 2.5, (ctx, s) => {
+    ctx.fillStyle = '#f2eee7'
+    ctx.fillRect(0, 0, s, s)
+    const rand = makeRng(801)
+    ctx.strokeStyle = 'rgba(176, 166, 152, 0.30)'
+    for (let i = 0; i < 14; i++) {
+      ctx.lineWidth = 0.8 + rand() * 1.8
+      ctx.beginPath()
+      const sx = rand() * s
+      const sy = rand() * s
+      ctx.moveTo(sx, sy)
+      ctx.bezierCurveTo(sx + 40, sy + 20, sx + 70, sy - 25, sx + 120, sy + 30)
+      ctx.stroke()
+    }
+    ctx.strokeStyle = 'rgba(155, 148, 138, 0.42)'
+    ctx.lineWidth = 1.5
+    for (let i = 0; i < s; i += 128) {
+      ctx.beginPath()
+      ctx.moveTo(0, i)
+      ctx.lineTo(s, i)
+      ctx.moveTo(i, 0)
+      ctx.lineTo(i, s)
+      ctx.stroke()
+    }
+  })
+  marbleMap.colorSpace = 'srgb'
+
+  // 3) Banyo mat sıcak grej seramik
+  const ceramicMap = createCanvasTexture(256, 2.2, (ctx, s) => {
+    fillGrain(ctx, s, 901, 218, 10)
+    ctx.fillStyle = 'rgba(198, 192, 182, 0.25)'
+    ctx.fillRect(0, 0, s, s)
+    ctx.strokeStyle = 'rgba(130, 124, 116, 0.45)'
+    ctx.lineWidth = 2
+    for (let i = 0; i < s; i += 64) {
+      ctx.beginPath()
+      ctx.moveTo(0, i)
+      ctx.lineTo(s, i)
+      ctx.moveTo(i, 0)
+      ctx.lineTo(i, s)
+      ctx.stroke()
+    }
+  })
+  ceramicMap.colorSpace = 'srgb'
+
+  // 4) Balkon sedir ahşap deck
+  const deckMap = createCanvasTexture(256, 3.0, (ctx, s) => {
+    const rows = 10
+    const rowH = s / rows
+    for (let r = 0; r < rows; r++) {
+      ctx.fillStyle = r % 2 === 0 ? '#9c6e46' : '#90643f'
+      ctx.fillRect(0, r * rowH, s, rowH - 2)
+      ctx.fillStyle = '#47301d'
+      ctx.fillRect(0, (r + 1) * rowH - 2, s, 2)
+    }
+  })
+  deckMap.colorSpace = 'srgb'
+
+  // 5) Dokuma bukle krem salon halısı
+  const rugMap = createCanvasTexture(128, 6, (ctx, s) => {
+    fillGrain(ctx, s, 951, 224, 24)
+    ctx.fillStyle = 'rgba(218, 208, 194, 0.35)'
+    ctx.fillRect(0, 0, s, s)
+  })
+  rugMap.colorSpace = 'srgb'
+
+  const all: Texture[] = [oakMap, oakBump, marbleMap, ceramicMap, deckMap, rugMap]
+  return {
+    oakMap,
+    oakBump,
+    marbleMap,
+    ceramicMap,
+    deckMap,
+    rugMap,
+    dispose: () => {
+      for (const t of all) t.dispose()
+    },
+  }
+}

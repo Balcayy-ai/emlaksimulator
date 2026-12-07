@@ -1,4 +1,4 @@
-import { BedDouble, Check, CloudMoon, Compass, DoorOpen, Layers, Link2, Maximize2, Sun, X } from 'lucide-react'
+import { ArrowRight, BedDouble, Check, CloudMoon, Compass, DoorOpen, Layers, Link2, Maximize2, Sun, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Vector3 } from 'three'
 import { shareUrlFor } from '../app/hooks'
@@ -11,6 +11,7 @@ import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
 export function UnitDetailPanel() {
   const unit = useSelectedUnit()
   const selectUnit = useSimulatorStore((s) => s.selectUnit)
+  const enterInterior = useSimulatorStore((s) => s.enterInterior)
   const project = useSimulatorStore((s) => s.project)
   const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
   const setCutaway = useSimulatorStore((s) => s.setCutaway)
@@ -125,10 +126,10 @@ export function UnitDetailPanel() {
       </div>
 
       <div className="detail-actions">
-        <button type="button" className="primary-cta" disabled title="Faz 3'te aktif olacak">
-          <DoorOpen size={15} strokeWidth={1.75} aria-hidden="true" />
+        <button type="button" className="primary-cta" onClick={() => enterInterior(unit.id)}>
+          <DoorOpen size={15} strokeWidth={1.85} aria-hidden="true" />
           <span>Daire İçini Keşfet</span>
-          <span className="cta-tag">Faz 3</span>
+          <ArrowRight size={14} strokeWidth={2} className="cta-arrow" aria-hidden="true" />
         </button>
 
         <div className="detail-secondary-row">

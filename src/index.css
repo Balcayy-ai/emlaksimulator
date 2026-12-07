@@ -718,7 +718,16 @@ p {
   font-size: 13px;
   transition:
     transform 160ms var(--ease-out),
+    background-color 160ms ease,
     opacity 160ms ease;
+}
+
+.primary-cta:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.primary-cta .cta-arrow {
+  transition: transform 160ms var(--ease-out);
 }
 
 .primary-cta:disabled {
@@ -1459,6 +1468,272 @@ p {
   color: #fff;
 }
 
+/* ---------- Faz 3: Daire İçi HUD & 2D Kat Planı Haritası ---------- */
+.ui-layer.is-interior {
+  grid-template-columns: 282px minmax(0, 1fr) auto;
+}
+
+.interior-top {
+  grid-area: top;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.interior-top-left,
+.interior-top-right {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.back-exterior-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 10px 0 13px;
+  border: 1px solid var(--obsidian-line);
+  border-radius: 12px;
+  background: var(--obsidian);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: var(--shadow-dock), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.back-exterior-btn:active {
+  transform: scale(0.97);
+}
+
+.interior-plate {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 14px 9px;
+  border-radius: 13px;
+  background: var(--surface);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.interior-plate-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.interior-plate-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.interior-plate-title h1 {
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 400;
+  line-height: 1.04;
+  letter-spacing: -0.01em;
+}
+
+.interior-plate-area {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  font-variant-numeric: tabular-nums;
+}
+
+.interior-plate-price {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.interior-sun-badge {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.interior-sun-badge.is-sunny {
+  background: rgba(255, 246, 224, 0.94);
+  border-color: rgba(199, 147, 57, 0.35);
+  color: #6b480e;
+}
+
+.interior-sun-clock {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.interior-share-btn {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 11px;
+  background: var(--surface);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.interior-share-btn:active {
+  transform: scale(0.97);
+}
+
+.blueprint-card {
+  grid-area: table;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 13px;
+  animation: dossier-in 200ms var(--ease-out);
+}
+
+.blueprint-canvas {
+  position: relative;
+  border-radius: 11px;
+  background: #f8f6f0;
+  border: 1px solid rgba(20, 22, 26, 0.08);
+  padding: 8px;
+  overflow: hidden;
+}
+
+.blueprint-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 256px;
+}
+
+.bp-room {
+  cursor: pointer;
+  outline: none;
+}
+
+.bp-room rect {
+  transition: fill 140ms ease, stroke 140ms ease;
+}
+
+.bp-room:focus-visible rect {
+  stroke: var(--accent);
+  stroke-width: 0.2;
+}
+
+.bp-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bp-compass {
+  display: grid;
+  place-items: center;
+  filter: drop-shadow(0 1px 4px rgba(20, 22, 26, 0.1));
+}
+
+.blueprint-hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.interior-dock-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+.walk-hint {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(17, 19, 23, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid var(--obsidian-line);
+  color: rgba(255, 255, 255, 0.82);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.01em;
+}
+
+.interior-dock {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.interior-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.interior-dock .dock-pill {
+  white-space: nowrap;
+}
+
+.interior-dock .room-chips {
+  flex-wrap: nowrap;
+}
+
+.interior-dock .room-chips .dock-pill {
+  height: 30px;
+  padding: 0 9px;
+  font-size: 11.5px;
+}
+
 /* ---------- Yükleme / Hata ---------- */
 .overlay-msg {
   position: absolute;
@@ -1480,6 +1755,29 @@ p {
 
 /* ---------- Hover yalnızca ince işaretçide (dokunmatik koruma) ---------- */
 @media (hover: hover) and (pointer: fine) {
+  .primary-cta:hover:not(:disabled) {
+    background: #232730;
+  }
+
+  .primary-cta:hover:not(:disabled) .cta-arrow {
+    transform: translateX(2px);
+  }
+
+  .back-exterior-btn:hover {
+    background: var(--obsidian-solid);
+    border-color: rgba(255, 255, 255, 0.22);
+  }
+
+  .interior-share-btn:hover {
+    border-color: var(--line-strong);
+    background: #fff;
+  }
+
+  .bp-room:hover rect {
+    stroke: var(--accent);
+    stroke-width: 0.12;
+  }
+
   .cmd-trigger:hover {
     background: var(--obsidian-solid);
     border-color: rgba(255, 255, 255, 0.22);
@@ -1617,6 +1915,15 @@ p {
 
   .solar-panel {
     width: 100%;
+  }
+
+  .blueprint-svg {
+    max-height: 175px;
+  }
+
+  .interior-plate-price,
+  .walk-hint {
+    display: none;
   }
 
   .dock-sep {

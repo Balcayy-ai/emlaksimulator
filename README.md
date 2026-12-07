@@ -21,14 +21,12 @@ npm test            # Vitest birim testleri
 npm run build       # Üretim derlemesi
 ```
 
-## Mevcut Özellikler (Faz 1 — Mimari & Prosedürel Three.js)
+## Mevcut Özellikler
 
-- **4 bloklu parametrik site (`Bi Yaşam Evleri`)**: A (8 kat), B (8 kat), C (10 kat), D (12 kat) — toplam 152 daire, deterministik örnek veri.
-- **Doğrudan daire arama & URL eşitleme**: `D20`, `D-20`, `D Blok 20`, `D blok 20. daire` sorgularını çözer; seçimi `?daire=D-20` adres parametresiyle eşitler.
-- **Kat kesiti (Cutaway)**: Seçili dairenin bulunduğu blokta üst katları ve tavan döşemesini kaldırır; dairenin kat içindeki konumunu net gösterir.
-- **Daire tablosu & canlı filtreleme**: Satılık / Opsiyonlu / Satıldı ve 1+1 / 2+1 / 3+1 filtreleri 3D sahneyi ve kat tablosunu eşzamanlı günceller.
-- **Yumuşak kamera geçişleri**: Daireye, bloğa veya genel görünüme üstel sönümlemeli (`MathUtils.damp`) geçiş; kullanıcı kamerayı sürüklediği anda kontrolü devreder.
-- **Performans & Blender hazırlığı**: Yerel `THREE.InstancedMesh` (boştayken sıfır GPU yüklemesi), sıfır ek React root'lu 3D→2D etiket izdüşümü ve sabit `UNIT_D_020` nesne isimlendirme sözleşmesi.
+- **4 bloklu mimari rezidans (`Vadi Rezidans · Çayyolu / Ankara`)**: A (8 kat), B (8 kat), C (10 kat), D (12 kat) — toplam 152 daire, Blender 5.3 ile üretilmiş 109.950 üçgenli PBR `.glb` site modeli, vadi topoğrafyası, çift şeritli bulvar, havuzlu avlu ve kafe terası.
+- **Fiziksel NOAA güneş, atmosfer ve 24 saat zaman döngüsü**: Ankara 39.93°K güneş azimut/yükseklik hesabı, Yaz/Bahar/Kış mevsim eğimleri, Kasten–Young hava kütlesi + Beer–Lambert RGB atmosferik sönümleme, Rayleigh/Mie gökyüzü kubbesi, 4K gölgeler, N8AO + HDR Bloom, bloklar arası gerçek 3D Ray–AABB gölge tespiti ve 1 dakikada 24 saatlik canlı döngü.
+- **Daire içi 3D gezinti & 2D interaktif kat planı (Faz 3)**: Seçilen dairenin tipine (`1+1` / `2+1` / `3+1`), gerçek pusula cephesine (`facing`) ve balkon durumuna göre kurulan 3D iç mekân; **Maket Bakışı (Dollhouse)** ve **1. Şahıs Yürüyüş (`WASD` / sürükle-bak / tavan spotları)** modları, canlı güneş yönü pusulalı 2D SVG kat planı haritası ve `?daire=B-29&mod=ic` doğrudan paylaşım bağlantısı.
+- **Doğrudan daire arama & 21st.dev showroom arayüzü**: `⌘K` komut paletinden `D20`, `D-20`, `D Blok 20` sorguları, isteğe bağlı kat kesiti, canlı durum/oda filtreleme ve sıfır ek React root'lu 3D→2D etiket izdüşümü.
 
 ## Klasör Yapısı
 
@@ -48,6 +46,6 @@ docs/
 ## Yol Haritası
 
 1. **Faz 1 (Tamamlandı):** Yazılım mimarisi, domain modeli, prosedürel Three.js sahnesi, daire seçimi, kat kesiti ve 21st.dev tarzı mimari sunum arayüzü (`⌘K` arama + yüzen dock).
-2. **Faz 2 (Tamamlandı):** Blender 5.3 Python üretim betiği (`scripts/blender/build_site.py`), mimari detaylar (doğramalar, ahşap cephe çıtaları, cam balkonlar, çatı pergolaları, havuzlu sosyal avlu, ön bulvar, otopark, araçlar, peyzaj, çevre mahalle kütleleri), `.blend` + `.glb` dışa aktarımı ve Gündüz / Gün Batımı / Akşam dinamik aydınlatması.
-3. **Faz 3 (Sıradaki):** Seçilen dairenin içine giriş (`viewMode: 'interior'`), 2D/3D kat planı ve oda gezintisi.
+2. **Faz 2 (Tamamlandı):** Blender 5.3 Python üretim betiği (`scripts/blender/build_site.py`), vadi/bulvar/kafe/havuzlu çevre, fiziksel NOAA + Beer–Lambert optik atmosfer, N8AO + Bloom, 4 vakit + 1 dk = 24 saat zaman döngüsü ve bloklar arası 3D gölge analizi.
+3. **Faz 3 (Tamamlandı):** Seçilen dairenin içine giriş (`viewMode: 'interior'`), gerçek pusula cepheli 3D iç mekân, Maket Bakışı & 1. Şahıs (`WASD`) yürüyüş ve canlı güneş pusulalı interaktif 2D SVG kat planı haritası.
 4. **Faz 4:** `ProjectRepository` arayüzünün `SupabaseProjectRepository` ile gerçeklenerek canlı satış verilerine bağlanması.

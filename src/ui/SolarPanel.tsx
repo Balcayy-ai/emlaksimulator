@@ -32,6 +32,7 @@ function PresetIcon({ id }: { id: SolarPresetId }) {
 export function SolarPanel() {
   const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
   const season = useSimulatorStore((s) => s.season)
+  const viewMode = useSimulatorStore((s) => s.viewMode)
   const showSunPath = useSimulatorStore((s) => s.showSunPath)
   const cyclePlaying = useSimulatorStore((s) => s.cyclePlaying)
   const setTimeOfDay = useSimulatorStore((s) => s.setTimeOfDay)
@@ -71,16 +72,18 @@ export function SolarPanel() {
         </div>
 
         <div className="solar-head-actions">
-          <button
-            type="button"
-            className={`solar-mini-btn ${showSunPath ? 'is-on' : ''}`}
-            aria-pressed={showSunPath}
-            onClick={() => setShowSunPath(!showSunPath)}
-            title="3D güneş yörüngesini göster / gizle"
-            aria-label="3D güneş yörüngesini göster"
-          >
-            <Orbit size={13} strokeWidth={1.85} />
-          </button>
+          {viewMode === 'exterior' && (
+            <button
+              type="button"
+              className={`solar-mini-btn ${showSunPath ? 'is-on' : ''}`}
+              aria-pressed={showSunPath}
+              onClick={() => setShowSunPath(!showSunPath)}
+              title="3D güneş yörüngesini göster / gizle"
+              aria-label="3D güneş yörüngesini göster"
+            >
+              <Orbit size={13} strokeWidth={1.85} />
+            </button>
+          )}
 
           <button
             type="button"

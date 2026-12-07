@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useRef } from 'react'
-import { MathUtils, Vector3 } from 'three'
+import { type Camera, MathUtils, Vector3 } from 'three'
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib'
 import { findBlock } from '../domain/units'
 import { useSimulatorStore } from '../store/useSimulatorStore'
@@ -11,6 +11,9 @@ import { CAMERA_OVERVIEW } from './sceneConfig'
 const goalPosition = new Vector3(...CAMERA_OVERVIEW.position)
 const goalTarget = new Vector3(...CAMERA_OVERVIEW.target)
 const tmpDirection = new Vector3()
+const savedExteriorPos = new Vector3(...CAMERA_OVERVIEW.position)
+const savedExteriorTarget = new Vector3(...CAMERA_OVERVIEW.target)
+let hasSavedExterior = false
 
 const UNIT_VIEW_DISTANCE = 34
 const UNIT_VIEW_HEIGHT = 13
@@ -19,6 +22,39 @@ const DAMPING = 3.2
 
 function prefersReducedMotion(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+}
+
+function snapExteriorCamera(camera: Camera, controls: OrbitControlsImpl | null, pos: Vector3, target: Vector3): void {
+  camera.position.copy(pos)
+  if (controls) {
+    controls.target.copy(target)
+    controls.update()
+  } else {
+    camera.lookAt(target)
+  }
+}
+
+function dampExteriorCamera(
+  camera: Camera,
+  controls: OrbitControlsImpl,
+  pos: Vector3,
+  target: Vector3,
+  dt: number,
+): boolean {
+  const p = camera.position
+  const t = controls.target
+  p.set(
+    MathUtils.damp(p.x, pos.x, DAMPING, dt),
+    MathUtils.damp(p.y, pos.y, DAMPING, dt),
+    MathUtils.damp(p.z, pos.z, DAMPING, dt),
+  )
+  t.set(
+    MathUtils.damp(t.x, target.x, DAMPING, dt),
+    MathUtils.damp(t.y, target.y, DAMPING, dt),
+    MathUtils.damp(t.z, target.z, DAMPING, dt),
+  )
+  controls.update()
+  return p.distanceToSquared(pos) < 0.01 && t.distanceToSquared(target) < 0.01
 }
 
 /**
@@ -36,13 +72,27 @@ export function CameraRig() {
 
   const beginTransition = useCallback(() => {
     if (prefersReducedMotion() && controls) {
-      camera.position.copy(goalPosition)
-      controls.target.copy(goalTarget)
-      controls.update()
+      snapExteriorCamera(camera, controls, goalPosition, goalTarget)
       animating.current = false
       return
     }
     animating.current = true
+  }, [camera, controls])
+
+  // İç görünümden dış görünüme dönüldüğünde son dış kamerayı anında geri yükle; çıkarken kaydet.
+  useEffect(() => {
+    if (hasSavedExterior) {
+      snapExteriorCamera(camera, controls, savedExteriorPos, savedExteriorTarget)
+    } else if (camera.position.lengthSq() < 400) {
+      goalPosition.set(...CAMERA_OVERVIEW.position)
+      goalTarget.set(...CAMERA_OVERVIEW.target)
+      snapExteriorCamera(camera, controls, goalPosition, goalTarget)
+    }
+    return () => {
+      savedExteriorPos.copy(camera.position)
+      if (controls) savedExteriorTarget.copy(controls.target)
+      hasSavedExterior = true
+    }
   }, [camera, controls])
 
   useEffect(() => {
@@ -93,20 +143,7 @@ export function CameraRig() {
   useFrame((_, delta) => {
     if (!animating.current || !controls) return
     const dt = Math.min(delta, 0.1)
-    const p = camera.position
-    const t = controls.target
-    p.set(
-      MathUtils.damp(p.x, goalPosition.x, DAMPING, dt),
-      MathUtils.damp(p.y, goalPosition.y, DAMPING, dt),
-      MathUtils.damp(p.z, goalPosition.z, DAMPING, dt),
-    )
-    t.set(
-      MathUtils.damp(t.x, goalTarget.x, DAMPING, dt),
-      MathUtils.damp(t.y, goalTarget.y, DAMPING, dt),
-      MathUtils.damp(t.z, goalTarget.z, DAMPING, dt),
-    )
-    controls.update()
-    if (p.distanceToSquared(goalPosition) < 0.01 && t.distanceToSquared(goalTarget) < 0.01) {
+    if (dampExteriorCamera(camera, controls, goalPosition, goalTarget, dt)) {
       animating.current = false
     }
   })

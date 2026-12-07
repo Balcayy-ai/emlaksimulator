@@ -16,10 +16,12 @@ import {
   type WebGLRenderer,
 } from 'three'
 import type { Unit } from '../domain/types'
-import { useSimulatorStore } from '../store/useSimulatorStore'
+import { useSimulatorStore, type ViewMode } from '../store/useSimulatorStore'
 import { BlockModel } from './BlockModel'
 import { CameraRig } from './CameraRig'
 import { GlbSiteScene } from './GlbSiteScene'
+import { InteriorCameraRig } from './InteriorCameraRig'
+import { InteriorScene } from './InteriorScene'
 import { getProjectedLabels } from './labelRegistry'
 import { CAMERA_OVERVIEW } from './sceneConfig'
 import { SiteGround } from './SiteGround'
@@ -53,9 +55,26 @@ function LabelProjector() {
   return null
 }
 
+function syncShadowFrustum(sun: DirectionalLight | null, viewMode: ViewMode): void {
+  if (!sun) return
+  const extent = viewMode === 'interior' ? 15 : 120
+  const cam = sun.shadow.camera
+  cam.left = -extent
+  cam.right = extent
+  cam.top = extent
+  cam.bottom = -extent
+  cam.near = viewMode === 'interior' ? 10 : 12
+  cam.far = viewMode === 'interior' ? 280 : 380
+  cam.updateProjectionMatrix()
+  sun.shadow.bias = viewMode === 'interior' ? -0.00018 : -0.00022
+  sun.shadow.normalBias = viewMode === 'interior' ? 0.014 : 0.038
+  sun.shadow.radius = viewMode === 'interior' ? 1.5 : 2.2
+}
+
 function applySolarRig(
   hour: number,
   season: SolarSeason,
+  viewMode: ViewMode,
   skyMat: ShaderMaterial,
   scene: Scene,
   gl: WebGLRenderer,
@@ -71,7 +90,7 @@ function applySolarRig(
 ): void {
   const s = evaluateSolarState(hour, season)
   syncSkyMaterial(skyMat, s)
-  scene.environmentIntensity = s.envIntensity
+  scene.environmentIntensity = viewMode === 'interior' ? Math.max(0.24, s.envIntensity * 0.82) : s.envIntensity
 
   if (refs.sun) {
     refs.sun.position.set(s.lightPosition[0], s.lightPosition[1], s.lightPosition[2])
@@ -86,19 +105,20 @@ function applySolarRig(
   if (refs.hemi) {
     refs.hemi.color.set(s.hemiSkyColor)
     refs.hemi.groundColor.set(s.hemiGroundColor)
-    refs.hemi.intensity = s.hemiIntensity
+    refs.hemi.intensity = viewMode === 'interior' ? Math.max(0.32, s.hemiIntensity * 0.85) : s.hemiIntensity
   }
   if (refs.fog) {
     refs.fog.color.set(s.fogColor)
   }
+  const exteriorLamp = viewMode === 'exterior' ? s.exteriorLampFactor : 0
   if (refs.poolLight) {
-    refs.poolLight.intensity = s.exteriorLampFactor * 55
+    refs.poolLight.intensity = exteriorLamp * 55
   }
   if (refs.gateLight) {
-    refs.gateLight.intensity = s.exteriorLampFactor * 46
+    refs.gateLight.intensity = exteriorLamp * 46
   }
   if (refs.cafeLight) {
-    refs.cafeLight.intensity = s.exteriorLampFactor * 38
+    refs.cafeLight.intensity = exteriorLamp * 38
   }
   gl.toneMappingExposure = s.exposure
 }
@@ -110,6 +130,7 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
   const { gl, scene } = useThree()
   const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
   const season = useSimulatorStore((s) => s.season)
+  const viewMode = useSimulatorStore((s) => s.viewMode)
   const skyMat = useSkyMaterial()
 
   const sunRef = useRef<DirectionalLight>(null)
@@ -122,8 +143,8 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
   const storeSyncAccum = useRef(0)
 
   const applyHourToScene = useCallback(
-    (hour: number, activeSeason: SolarSeason) => {
-      applySolarRig(hour, activeSeason, skyMat, scene, gl, {
+    (hour: number, activeSeason: SolarSeason, activeMode: ViewMode) => {
+      applySolarRig(hour, activeSeason, activeMode, skyMat, scene, gl, {
         sun: sunRef.current,
         bounce: bounceRef.current,
         hemi: hemiRef.current,
@@ -137,9 +158,13 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
   )
 
   useEffect(() => {
+    syncShadowFrustum(sunRef.current, viewMode)
+  }, [viewMode])
+
+  useEffect(() => {
     liveHourRef.current = timeOfDay
-    applyHourToScene(timeOfDay, season)
-  }, [timeOfDay, season, liveHourRef, applyHourToScene])
+    applyHourToScene(timeOfDay, season, viewMode)
+  }, [timeOfDay, season, viewMode, liveHourRef, applyHourToScene])
 
   useEffect(() => {
     return () => skyMat.dispose()
@@ -152,7 +177,7 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
     const dt = Math.min(delta, 0.1)
     const nextHour = normalizeHour(liveHourRef.current + dt * HOURS_PER_SECOND)
     liveHourRef.current = nextHour
-    applyHourToScene(nextHour, state.season)
+    applyHourToScene(nextHour, state.season, state.viewMode)
 
     storeSyncAccum.current += dt
     if (storeSyncAccum.current >= 0.08) {
@@ -217,15 +242,16 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
 function OpticalPostProcessing() {
   const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
   const season = useSimulatorStore((s) => s.season)
+  const viewMode = useSimulatorStore((s) => s.viewMode)
   const solar = evaluateSolarState(timeOfDay, season)
 
   return (
     <EffectComposer multisampling={4}>
       <N8AO
         halfRes
-        aoRadius={2.4}
-        distanceFalloff={0.85}
-        intensity={solar.isDaylight ? 1.45 : 1.1}
+        aoRadius={viewMode === 'interior' ? 0.68 : 2.4}
+        distanceFalloff={viewMode === 'interior' ? 0.72 : 0.85}
+        intensity={solar.isDaylight ? 1.4 : 1.1}
         color="#141923"
       />
       <Bloom
@@ -274,6 +300,7 @@ function PointerCursor() {
 
 export function SimulatorCanvas() {
   const hoverUnit = useSimulatorStore((s) => s.hoverUnit)
+  const viewMode = useSimulatorStore((s) => s.viewMode)
   const liveHourRef = useRef(useSimulatorStore.getState().timeOfDay)
 
   return (
@@ -286,26 +313,35 @@ export function SimulatorCanvas() {
         toneMappingExposure: 1,
         outputColorSpace: SRGBColorSpace,
       }}
-      camera={{ position: [...CAMERA_OVERVIEW.position], fov: 40, near: 0.5, far: 1400 }}
+      camera={{ position: [...CAMERA_OVERVIEW.position], fov: 40, near: 0.15, far: 1400 }}
       onPointerLeave={() => hoverUnit(null)}
     >
       <SolarEnvironment liveHourRef={liveHourRef} />
-      <Suspense fallback={<ProceduralFallback />}>
-        <GlbSiteScene liveHourRef={liveHourRef} />
-      </Suspense>
-      <SunPathArc />
+      {viewMode === 'exterior' ? (
+        <>
+          <Suspense fallback={<ProceduralFallback />}>
+            <GlbSiteScene liveHourRef={liveHourRef} />
+          </Suspense>
+          <SunPathArc />
+          <OrbitControls
+            makeDefault
+            target={[...CAMERA_OVERVIEW.target]}
+            enableDamping
+            dampingFactor={0.08}
+            minDistance={12}
+            maxDistance={265}
+            maxPolarAngle={Math.PI / 2.08}
+          />
+          <CameraRig />
+          <LabelProjector />
+        </>
+      ) : (
+        <>
+          <InteriorScene />
+          <InteriorCameraRig />
+        </>
+      )}
       <OpticalPostProcessing />
-      <OrbitControls
-        makeDefault
-        target={[...CAMERA_OVERVIEW.target]}
-        enableDamping
-        dampingFactor={0.08}
-        minDistance={12}
-        maxDistance={265}
-        maxPolarAngle={Math.PI / 2.08}
-      />
-      <CameraRig />
-      <LabelProjector />
       <PointerCursor />
     </Canvas>
   )

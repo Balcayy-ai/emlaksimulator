@@ -115,7 +115,9 @@ function SelectedPin() {
  * Canvas içindeki `LabelProjector` her frame koordinatları bu elemanlara yazar.
  */
 export function SceneOverlay() {
+  const viewMode = useSimulatorStore((s) => s.viewMode)
   const blocks = useSimulatorStore((s) => s.project?.blocks)
+  if (viewMode !== 'exterior') return null
   return (
     <div className="scene-overlay" aria-hidden={false}>
       {blocks?.map((b) => <BlockBadge key={b.id} block={b} />)}

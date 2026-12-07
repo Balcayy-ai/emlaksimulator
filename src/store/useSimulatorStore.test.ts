@@ -50,4 +50,23 @@ describe('useSimulatorStore', () => {
     expect(visibleFloorCountFor(s, 'D', 12)).toBe(5) // 0..4. kat görünür
     expect(visibleFloorCountFor(s, 'A', 8)).toBe(8) // diğer bloklar tam
   })
+
+  it('enterInterior ve exitInterior iç gezinti durumunu ve aktif odayı yönetir', () => {
+    useSimulatorStore.getState().enterInterior('B-29')
+    let s = useSimulatorStore.getState()
+    expect(s.viewMode).toBe('interior')
+    expect(s.selectedUnitId).toBe('B-29')
+    expect(s.activeRoomId).toBe('salon')
+    expect(s.interiorCameraMode).toBe('dollhouse')
+
+    useSimulatorStore.getState().selectRoom('ebeveyn', true)
+    s = useSimulatorStore.getState()
+    expect(s.activeRoomId).toBe('ebeveyn')
+    expect(s.interiorCameraMode).toBe('walk')
+
+    useSimulatorStore.getState().exitInterior()
+    s = useSimulatorStore.getState()
+    expect(s.viewMode).toBe('exterior')
+    expect(s.selectedUnitId).toBe('B-29')
+  })
 })

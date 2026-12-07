@@ -1,0 +1,159 @@
+import { CanvasTexture, RepeatWrapping, type Texture } from 'three'
+
+export interface ProceduralTextureSet {
+  plasterBump: CanvasTexture
+  woodBump: CanvasTexture
+  stoneTileBump: CanvasTexture
+  asphaltBump: CanvasTexture
+  grassBump: CanvasTexture
+  waterBump: CanvasTexture
+  dispose: () => void
+}
+
+function makeRng(seed: number) {
+  let s = seed >>> 0
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0
+    let t = Math.imul(s ^ (s >>> 15), s | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+function createCanvasTexture(
+  size: number,
+  repeat: number,
+  draw: (ctx: CanvasRenderingContext2D, size: number) => void,
+): CanvasTexture {
+  const canvas = document.createElement('canvas')
+  canvas.width = size
+  canvas.height = size
+  const ctx = canvas.getContext('2d')
+  if (ctx) draw(ctx, size)
+  const tex = new CanvasTexture(canvas)
+  tex.wrapS = RepeatWrapping
+  tex.wrapT = RepeatWrapping
+  tex.repeat.set(repeat, repeat)
+  tex.anisotropy = 4
+  tex.needsUpdate = true
+  return tex
+}
+
+function fillGrain(ctx: CanvasRenderingContext2D, size: number, seed: number, base: number, amp: number): void {
+  const img = ctx.createImageData(size, size)
+  const data = img.data
+  const rand = makeRng(seed)
+  for (let i = 0; i < data.length; i += 4) {
+    const v = Math.max(0, Math.min(255, Math.round(base + (rand() - 0.5) * amp)))
+    data[i] = v
+    data[i + 1] = v
+    data[i + 2] = v
+    data[i + 3] = 255
+  }
+  ctx.putImageData(img, 0, 0)
+}
+
+/**
+ * Harici görsel dosyası gerektirmeyen, tekrarlanabilir (tileable) mimari PBR mikro-kabartma dokuları.
+ * Düz plastik yüzey hissini kaldırarak güneş altında gerçek taş, sıva, ahşap ve su derinliği verir.
+ */
+export function createProceduralTextures(): ProceduralTextureSet {
+  // 1) İnce mineral traverten / dış cephe sıvası
+  const plasterBump = createCanvasTexture(128, 2.5, (ctx, s) => {
+    fillGrain(ctx, s, 101, 132, 46)
+    ctx.strokeStyle = 'rgba(110,110,110,0.14)'
+    ctx.lineWidth = 1
+    for (let y = 0; y < s; y += 32) {
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(s, y)
+      ctx.stroke()
+    }
+  })
+
+  // 2) Sedir ahşap damarları & deck tahtası derzleri
+  const woodBump = createCanvasTexture(128, 2, (ctx, s) => {
+    fillGrain(ctx, s, 202, 134, 24)
+    const rand = makeRng(203)
+    for (let x = 0; x < s; x += 2) {
+      const shade = 112 + Math.floor(rand() * 44)
+      ctx.fillStyle = `rgba(${shade},${shade},${shade},0.35)`
+      ctx.fillRect(x, 0, 2, s)
+    }
+    ctx.fillStyle = 'rgba(40,40,40,0.55)'
+    for (let x = 0; x < s; x += 32) ctx.fillRect(x, 0, 2, s)
+  })
+
+  // 3) Traverten / kilit taşı döşeme derzleri
+  const stoneTileBump = createCanvasTexture(256, 3, (ctx, s) => {
+    fillGrain(ctx, s, 303, 146, 30)
+    ctx.strokeStyle = 'rgba(55,55,55,0.62)'
+    ctx.lineWidth = 2
+    const rows = 4
+    const rowH = s / rows
+    for (let r = 0; r < rows; r++) {
+      const y = r * rowH
+      ctx.beginPath()
+      ctx.moveTo(0, y)
+      ctx.lineTo(s, y)
+      ctx.stroke()
+      const offset = (r % 2) * (s / 4)
+      for (let c = 0; c < 2; c++) {
+        const x = (c * (s / 2) + offset) % s
+        ctx.beginPath()
+        ctx.moveTo(x, y)
+        ctx.lineTo(x, y + rowH)
+        ctx.stroke()
+      }
+    }
+  })
+
+  // 4) Agrega dokulu asfalt
+  const asphaltBump = createCanvasTexture(128, 8, (ctx, s) => {
+    fillGrain(ctx, s, 404, 126, 92)
+  })
+
+  // 5) Doğal çim dokusu
+  const grassBump = createCanvasTexture(128, 6, (ctx, s) => {
+    fillGrain(ctx, s, 505, 128, 88)
+  })
+
+  // 6) Havuz suyu dalga kabartması (useFrame içinde yavaşça kaydırılır)
+  const waterBump = createCanvasTexture(256, 4, (ctx, s) => {
+    ctx.fillStyle = '#808080'
+    ctx.fillRect(0, 0, s, s)
+    const img = ctx.getImageData(0, 0, s, s)
+    const data = img.data
+    const tau = Math.PI * 2
+    for (let y = 0; y < s; y++) {
+      for (let x = 0; x < s; x++) {
+        const u = (x / s) * tau
+        const v = (y / s) * tau
+        const w =
+          Math.sin(u * 3 + Math.cos(v * 2) * 0.8) * 0.45 +
+          Math.cos(v * 4 + Math.sin(u * 3) * 0.6) * 0.35 +
+          Math.sin((u + v) * 5) * 0.2
+        const val = Math.round(128 + w * 95)
+        const idx = (y * s + x) * 4
+        data[idx] = val
+        data[idx + 1] = val
+        data[idx + 2] = val
+        data[idx + 3] = 255
+      }
+    }
+    ctx.putImageData(img, 0, 0)
+  })
+
+  const all: Texture[] = [plasterBump, woodBump, stoneTileBump, asphaltBump, grassBump, waterBump]
+  return {
+    plasterBump,
+    woodBump,
+    stoneTileBump,
+    asphaltBump,
+    grassBump,
+    waterBump,
+    dispose: () => {
+      for (const t of all) t.dispose()
+    },
+  }
+}

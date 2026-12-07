@@ -1,82 +1,31 @@
 import { Environment, Lightformer, OrbitControls } from '@react-three/drei'
-import { Canvas, useFrame } from '@react-three/fiber'
-import { Suspense, useEffect, useMemo } from 'react'
-import { ACESFilmicToneMapping, SRGBColorSpace, Vector3 } from 'three'
+import { Canvas, useFrame, useThree } from '@react-three/fiber'
+import { Suspense, useCallback, useEffect, useMemo, useRef } from 'react'
+import {
+  ACESFilmicToneMapping,
+  type DirectionalLight,
+  type Fog,
+  type HemisphereLight,
+  type PointLight,
+  type Scene,
+  type ShaderMaterial,
+  SRGBColorSpace,
+  Vector3,
+  type WebGLRenderer,
+} from 'three'
 import type { Unit } from '../domain/types'
-import { type LightingMode, useSimulatorStore } from '../store/useSimulatorStore'
+import { useSimulatorStore } from '../store/useSimulatorStore'
 import { BlockModel } from './BlockModel'
 import { CameraRig } from './CameraRig'
 import { GlbSiteScene } from './GlbSiteScene'
 import { getProjectedLabels } from './labelRegistry'
 import { CAMERA_OVERVIEW } from './sceneConfig'
 import { SiteGround } from './SiteGround'
+import { syncSkyMaterial, useSkyMaterial } from './SkyDome'
+import { evaluateSolarState, HOURS_PER_SECOND, normalizeHour } from './solar'
 
 // İzdüşüm için önceden ayrılmış geçici vektör (sıfır frame-içi tahsis).
 const projected = new Vector3()
-
-interface MoodPreset {
-  bg: string
-  fogNear: number
-  fogFar: number
-  hemiSky: string
-  hemiGround: string
-  hemiIntensity: number
-  sunPos: readonly [number, number, number]
-  sunColor: string
-  sunIntensity: number
-  envTop: string
-  envTopIntensity: number
-  envWarm: string
-  envCool: string
-}
-
-const MOODS: Record<LightingMode, MoodPreset> = {
-  day: {
-    bg: '#ece8e0',
-    fogNear: 175,
-    fogFar: 460,
-    hemiSky: '#fffaf2',
-    hemiGround: '#c7c3b8',
-    hemiIntensity: 0.72,
-    sunPos: [68, 96, 52],
-    sunColor: '#fff7ea',
-    sunIntensity: 2.35,
-    envTop: '#eef5ff',
-    envTopIntensity: 2.4,
-    envWarm: '#fff5e6',
-    envCool: '#d0e2ff',
-  },
-  golden: {
-    bg: '#e5d4c0',
-    fogNear: 155,
-    fogFar: 420,
-    hemiSky: '#ffd9b0',
-    hemiGround: '#8c7e74',
-    hemiIntensity: 0.62,
-    sunPos: [-98, 34, 62],
-    sunColor: '#ffb570',
-    sunIntensity: 2.65,
-    envTop: '#ffd9b8',
-    envTopIntensity: 1.7,
-    envWarm: '#ffba7a',
-    envCool: '#9bb4d9',
-  },
-  evening: {
-    bg: '#1c2433',
-    fogNear: 155,
-    fogFar: 410,
-    hemiSky: '#637ea6',
-    hemiGround: '#1a202c',
-    hemiIntensity: 0.55,
-    sunPos: [-60, 78, -55],
-    sunColor: '#a6c4f0',
-    sunIntensity: 0.85,
-    envTop: '#2c3d59',
-    envTopIntensity: 0.9,
-    envWarm: '#ffcf8a',
-    envCool: '#4d6c99',
-  },
-}
 
 function LabelProjector() {
   useFrame(({ camera, size }) => {
@@ -101,75 +50,158 @@ function LabelProjector() {
   return null
 }
 
-function Lighting({ mode }: { mode: LightingMode }) {
-  const m = MOODS[mode]
+/**
+ * Fiziksel 24 saatlik güneş ve atmosfer sürücüsü.
+ * - 4096×4096 yüksek çözünürlüklü gölge haritası + karşı açı gökyüzü sekme dolgu ışığı
+ * - GLSL gökyüzü kubbesi (güneş diski + ufuk saçılması + gece yıldızları)
+ * - Zaman döngüsü açıkken 60 saniyede 24 saat akıcı ilerler (sıfır frame tahsisi)
+ */
+function applySolarRig(
+  hour: number,
+  skyMat: ShaderMaterial,
+  scene: Scene,
+  gl: WebGLRenderer,
+  refs: {
+    sun: DirectionalLight | null
+    bounce: DirectionalLight | null
+    hemi: HemisphereLight | null
+    fog: Fog | null
+    poolLight: PointLight | null
+    gateLight: PointLight | null
+  },
+): void {
+  const s = evaluateSolarState(hour)
+  syncSkyMaterial(skyMat, s)
+  scene.environmentIntensity = s.envIntensity
+
+  if (refs.sun) {
+    refs.sun.position.set(s.lightPosition[0], s.lightPosition[1], s.lightPosition[2])
+    refs.sun.color.set(s.lightColor)
+    refs.sun.intensity = s.lightIntensity
+  }
+  if (refs.bounce) {
+    refs.bounce.position.set(-s.lightPosition[0] * 0.65, 58, -s.lightPosition[2] * 0.65)
+    refs.bounce.color.set(s.bounceColor)
+    refs.bounce.intensity = s.bounceIntensity
+  }
+  if (refs.hemi) {
+    refs.hemi.color.set(s.hemiSkyColor)
+    refs.hemi.groundColor.set(s.hemiGroundColor)
+    refs.hemi.intensity = s.hemiIntensity
+  }
+  if (refs.fog) {
+    refs.fog.color.set(s.fogColor)
+  }
+  if (refs.poolLight) {
+    refs.poolLight.intensity = s.exteriorLampFactor * 48
+  }
+  if (refs.gateLight) {
+    refs.gateLight.intensity = s.exteriorLampFactor * 40
+  }
+  gl.toneMappingExposure = s.exposure
+}
+
+function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject<number> }) {
+  const { gl, scene } = useThree()
+  const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
+  const skyMat = useSkyMaterial()
+
+  const sunRef = useRef<DirectionalLight>(null)
+  const bounceRef = useRef<DirectionalLight>(null)
+  const hemiRef = useRef<HemisphereLight>(null)
+  const fogRef = useRef<Fog>(null)
+  const poolLightRef = useRef<PointLight>(null)
+  const gateLightRef = useRef<PointLight>(null)
+  const storeSyncAccum = useRef(0)
+
+  const applyHourToScene = useCallback(
+    (hour: number) => {
+      applySolarRig(hour, skyMat, scene, gl, {
+        sun: sunRef.current,
+        bounce: bounceRef.current,
+        hemi: hemiRef.current,
+        fog: fogRef.current,
+        poolLight: poolLightRef.current,
+        gateLight: gateLightRef.current,
+      })
+    },
+    [gl, scene, skyMat],
+  )
+
+  useEffect(() => {
+    liveHourRef.current = timeOfDay
+    applyHourToScene(timeOfDay)
+  }, [timeOfDay, liveHourRef, applyHourToScene])
+
+  // SkyDome ShaderMaterial temizliği
+  useEffect(() => {
+    return () => skyMat.dispose()
+  }, [skyMat])
+
+  useFrame((_, delta) => {
+    const state = useSimulatorStore.getState()
+    if (!state.cyclePlaying) return
+
+    const dt = Math.min(delta, 0.1)
+    const nextHour = normalizeHour(liveHourRef.current + dt * HOURS_PER_SECOND)
+    liveHourRef.current = nextHour
+    applyHourToScene(nextHour)
+
+    // UI saati & slider'ı saniyede ~12 kez senkronize et (sıfır React takılması)
+    storeSyncAccum.current += dt
+    if (storeSyncAccum.current >= 0.08) {
+      storeSyncAccum.current = 0
+      state.setTimeOfDay(nextHour)
+    }
+  })
+
   return (
     <>
-      <color attach="background" args={[m.bg]} />
-      <fog attach="fog" args={[m.bg, m.fogNear, m.fogFar]} />
-      <hemisphereLight args={[m.hemiSky, m.hemiGround, m.hemiIntensity]} />
+      <fog ref={fogRef} attach="fog" args={['#eeeae2', 180, 480]} />
+      {/* GLSL Gökyüzü Kubbesi */}
+      <mesh material={skyMat} raycast={() => null}>
+        <sphereGeometry args={[520, 32, 20]} />
+      </mesh>
+
+      <hemisphereLight ref={hemiRef} args={['#ffffff', '#beb9ad', 0.78]} />
+
+      {/* Ana fiziksel güneş / gece ay ışığı (4K gölge haritası) */}
       <directionalLight
-        position={[...m.sunPos]}
-        color={m.sunColor}
-        intensity={m.sunIntensity}
+        ref={sunRef}
+        position={[40, 120, 60]}
+        intensity={2.6}
         castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-110}
-        shadow-camera-right={110}
-        shadow-camera-top={110}
-        shadow-camera-bottom={-110}
-        shadow-camera-near={10}
-        shadow-camera-far={340}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.05}
+        shadow-mapSize={[4096, 4096]}
+        shadow-camera-left={-115}
+        shadow-camera-right={115}
+        shadow-camera-top={115}
+        shadow-camera-bottom={-115}
+        shadow-camera-near={15}
+        shadow-camera-far={360}
+        shadow-bias={-0.00025}
+        shadow-normalBias={0.04}
+        shadow-radius={2.4}
       />
-      {/* Akşam modunda avlu havuzu ve sokaklardan sıcak dolgu ışıması */}
-      {mode === 'evening' && (
-        <>
-          <pointLight position={[0, 12, -3]} color="#ffcb80" intensity={45} distance={60} decay={1.6} />
-          <pointLight position={[0, 10, 44]} color="#ffcb80" intensity={38} distance={55} decay={1.6} />
-        </>
-      )}
-      <Environment key={mode} resolution={256} frames={1}>
-        <Lightformer
-          form="rect"
-          intensity={m.envTopIntensity}
-          color={m.envTop}
-          position={[0, 40, 0]}
-          rotation-x={Math.PI / 2}
-          scale={[120, 120, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.6}
-          color={m.envWarm}
-          position={[-70, 16, 25]}
-          rotation-y={Math.PI / 2}
-          scale={[100, 32, 1]}
-        />
-        <Lightformer
-          form="rect"
-          intensity={1.4}
-          color={m.envCool}
-          position={[70, 16, -25]}
-          rotation-y={-Math.PI / 2}
-          scale={[100, 32, 1]}
-        />
-        <Lightformer form="rect" intensity={1.1} color={m.envCool} position={[0, 16, -75]} scale={[100, 30, 1]} />
-        <Lightformer
-          form="rect"
-          intensity={1.2}
-          color={m.envWarm}
-          position={[0, 16, 75]}
-          rotation-y={Math.PI}
-          scale={[100, 30, 1]}
-        />
+
+      {/* Karşı cephe yumuşak gökyüzü sekme dolgu ışığı (gölge derinliği için) */}
+      <directionalLight ref={bounceRef} position={[-40, 58, -60]} intensity={0.45} color="#c8def5" />
+
+      {/* Gece sıcak avlu havuzu & giriş kapısı dolgu ışıkları */}
+      <pointLight ref={poolLightRef} position={[0, 10, -2]} color="#9beeff" intensity={0} distance={58} decay={1.6} />
+      <pointLight ref={gateLightRef} position={[0, 10, 44]} color="#ffcb80" intensity={0} distance={54} decay={1.6} />
+
+      {/* Yerel yansıma ortamı (cam & metal yansımaları için ağ bağımsız) */}
+      <Environment resolution={256} frames={1}>
+        <Lightformer form="rect" intensity={2.2} color="#eef5ff" position={[0, 42, 0]} rotation-x={Math.PI / 2} scale={[120, 120, 1]} />
+        <Lightformer form="rect" intensity={1.7} color="#fff2dc" position={[75, 18, 20]} rotation-y={-Math.PI / 2} scale={[100, 34, 1]} />
+        <Lightformer form="rect" intensity={1.5} color="#cde0ff" position={[-75, 18, -20]} rotation-y={Math.PI / 2} scale={[100, 34, 1]} />
+        <Lightformer form="rect" intensity={1.2} color="#dceaff" position={[0, 18, -80]} scale={[100, 32, 1]} />
+        <Lightformer form="rect" intensity={1.3} color="#fff4e2" position={[0, 18, 80]} rotation-y={Math.PI} scale={[100, 32, 1]} />
       </Environment>
     </>
   )
 }
 
-/** GLB yüklenirken kısa süreli prosedürel yer tutucu. */
 function ProceduralFallback() {
   const project = useSimulatorStore((s) => s.project)
   const unitsByBlock = useMemo(() => {
@@ -205,7 +237,7 @@ function PointerCursor() {
 
 export function SimulatorCanvas() {
   const hoverUnit = useSimulatorStore((s) => s.hoverUnit)
-  const lightingMode = useSimulatorStore((s) => s.lightingMode)
+  const liveHourRef = useRef(useSimulatorStore.getState().timeOfDay)
 
   return (
     <Canvas
@@ -214,15 +246,15 @@ export function SimulatorCanvas() {
       gl={{
         antialias: true,
         toneMapping: ACESFilmicToneMapping,
-        toneMappingExposure: lightingMode === 'evening' ? 1.08 : 1.0,
+        toneMappingExposure: 1,
         outputColorSpace: SRGBColorSpace,
       }}
-      camera={{ position: [...CAMERA_OVERVIEW.position], fov: 40, near: 0.5, far: 1200 }}
+      camera={{ position: [...CAMERA_OVERVIEW.position], fov: 40, near: 0.5, far: 1300 }}
       onPointerLeave={() => hoverUnit(null)}
     >
-      <Lighting mode={lightingMode} />
+      <SolarEnvironment liveHourRef={liveHourRef} />
       <Suspense fallback={<ProceduralFallback />}>
-        <GlbSiteScene />
+        <GlbSiteScene liveHourRef={liveHourRef} />
       </Suspense>
       <OrbitControls
         makeDefault
@@ -230,7 +262,7 @@ export function SimulatorCanvas() {
         enableDamping
         dampingFactor={0.08}
         minDistance={12}
-        maxDistance={240}
+        maxDistance={245}
         maxPolarAngle={Math.PI / 2.08}
       />
       <CameraRig />

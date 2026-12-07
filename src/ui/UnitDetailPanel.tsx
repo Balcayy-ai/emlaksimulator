@@ -1,8 +1,10 @@
-import { BedDouble, Check, Compass, DoorOpen, Layers, Link2, Maximize2, Sun, X } from 'lucide-react'
+import { BedDouble, Check, CloudMoon, Compass, DoorOpen, Layers, Link2, Maximize2, Sun, X } from 'lucide-react'
 import { useState } from 'react'
 import { shareUrlFor } from '../app/hooks'
 import { FACING_LABEL, formatPrice, STATUS_LABEL } from '../domain/filters'
 import { floorLabel } from '../domain/units'
+import { SLOT_GEOMETRY } from '../scene/layout'
+import { evaluateUnitSunlight, formatClock } from '../scene/solar'
 import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
 
 export function UnitDetailPanel() {
@@ -10,9 +12,12 @@ export function UnitDetailPanel() {
   const selectUnit = useSimulatorStore((s) => s.selectUnit)
   const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
   const setCutaway = useSimulatorStore((s) => s.setCutaway)
+  const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
   const [copied, setCopied] = useState(false)
 
   if (!unit) return null
+
+  const sunlight = evaluateUnitSunlight(unit.facing, SLOT_GEOMETRY[unit.slot].side, timeOfDay)
 
   const copyLink = async () => {
     try {
@@ -73,6 +78,18 @@ export function UnitDetailPanel() {
             <Sun size={13} strokeWidth={1.75} aria-hidden="true" /> Dış Alan
           </span>
           <strong>{balconyText}</strong>
+        </div>
+      </div>
+
+      <div className={`sunlight-strip ${sunlight.receivingDirectSun ? 'is-sunny' : ''}`}>
+        <span className="sunlight-icon" aria-hidden="true">
+          {sunlight.receivingDirectSun ? <Sun size={14} strokeWidth={2} /> : <CloudMoon size={14} strokeWidth={1.8} />}
+        </span>
+        <div className="sunlight-copy">
+          <strong>
+            {sunlight.statusText} · <span>{formatClock(timeOfDay)}</span>
+          </strong>
+          <span>{sunlight.sunWindow}</span>
         </div>
       </div>
 

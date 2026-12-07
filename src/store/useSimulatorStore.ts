@@ -8,9 +8,6 @@ export type LoadState = 'idle' | 'loading' | 'ready' | 'error'
 /** İleride 'interior' (daire içi gezinti) eklenecek. */
 export type ViewMode = 'exterior'
 
-/** Sahne gün saati / aydınlatma modu. */
-export type LightingMode = 'day' | 'golden' | 'evening'
-
 interface SimulatorState {
   loadState: LoadState
   loadError: string | null
@@ -18,7 +15,10 @@ interface SimulatorState {
   unitsById: Map<UnitId, Unit>
 
   viewMode: ViewMode
-  lightingMode: LightingMode
+  /** Simüle edilen gün saati (0..24, örn. 13.0 = 13:00). */
+  timeOfDay: number
+  /** 1 dakikada 24 saatlik zaman döngüsü oynatılıyor mu? */
+  cyclePlaying: boolean
   /** Tabloda açık olan / kameranın odaklandığı blok. */
   activeBlockId: string | null
   hoveredUnitId: UnitId | null
@@ -37,7 +37,10 @@ interface SimulatorState {
   selectUnit: (id: UnitId | null) => void
   focusBlock: (blockId: string) => void
   setCutaway: (enabled: boolean) => void
-  setLightingMode: (mode: LightingMode) => void
+  setTimeOfDay: (hour: number) => void
+  advanceTimeOfDay: (deltaHours: number) => void
+  setCyclePlaying: (playing: boolean) => void
+  toggleCyclePlaying: () => void
   setFilter: (patch: Partial<UnitFilter>) => void
   resetFilter: () => void
   requestOverview: () => void
@@ -49,7 +52,8 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
   project: null,
   unitsById: new Map(),
   viewMode: 'exterior',
-  lightingMode: 'day',
+  timeOfDay: 13.0,
+  cyclePlaying: false,
   activeBlockId: null,
   hoveredUnitId: null,
   selectedUnitId: null,
@@ -91,7 +95,14 @@ export const useSimulatorStore = create<SimulatorState>()((set, get) => ({
     }))
   },
   setCutaway: (enabled) => set({ cutawayEnabled: enabled }),
-  setLightingMode: (lightingMode) => set({ lightingMode }),
+  setTimeOfDay: (hour) => {
+    const wrapped = ((hour % 24) + 24) % 24
+    set({ timeOfDay: wrapped })
+  },
+  advanceTimeOfDay: (deltaHours) =>
+    set((s) => ({ timeOfDay: (((s.timeOfDay + deltaHours) % 24) + 24) % 24 })),
+  setCyclePlaying: (cyclePlaying) => set({ cyclePlaying }),
+  toggleCyclePlaying: () => set((s) => ({ cyclePlaying: !s.cyclePlaying })),
   setFilter: (patch) => set((s) => ({ filter: { ...s.filter, ...patch } })),
   resetFilter: () => set({ filter: EMPTY_FILTER }),
   requestOverview: () => set((s) => ({ selectedUnitId: null, overviewRequest: s.overviewRequest + 1 })),

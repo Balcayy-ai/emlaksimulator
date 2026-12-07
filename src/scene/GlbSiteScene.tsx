@@ -1,11 +1,11 @@
 import { Edges, useGLTF } from '@react-three/drei'
-import type { ThreeEvent } from '@react-three/fiber'
+import { type ThreeEvent, useFrame } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { Color, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three'
 import { matchesFilter } from '../domain/filters'
 import type { UnitId } from '../domain/types'
 import { findBlock } from '../domain/units'
-import { type LightingMode, useSimulatorStore, visibleFloorCountFor } from '../store/useSimulatorStore'
+import { useSimulatorStore, visibleFloorCountFor } from '../store/useSimulatorStore'
 import { unitHeight, unitWorldCenter } from './layout'
 import {
   coreBlockFromMeshName,
@@ -16,10 +16,12 @@ import {
   unitIdFromMeshName,
 } from './meshNames'
 import { BUILDING_DIMENSIONS as D, SCENE_COLORS } from './sceneConfig'
+import { evaluateSolarState } from './solar'
+import { createProceduralTextures, type ProceduralTextureSet } from './textures'
 
 export const DEFAULT_GLB_PATH = '/models/vadi-rezidans.glb'
 
-/** Mimari GLB için dengeli sıva durum renkleri (doğrama, cam ve ahşap çıtalar gerçek PBR kalır). */
+/** Mimari GLB için dengeli sıva durum renkleri (doğrama, söve, cam ve ahşap çıtalar gerçek PBR kalır). */
 const GLB_STATUS_TINT = {
   available: '#63a683',
   reserved: '#d9ae5e',
@@ -32,6 +34,8 @@ const GLB_STATUS_TINT = {
 const NO_CAST_MATS = new Set([
   'Mat_BalconyGlass',
   'Mat_PoolWater',
+  'Mat_PoolLight',
+  'Mat_BalconyLight',
   'Mat_RoadStripe',
   'Mat_Ground',
   'Mat_SitePad',
@@ -39,17 +43,25 @@ const NO_CAST_MATS = new Set([
   'Mat_Grass',
   'Mat_ParkGrass',
   'Mat_Asphalt',
+  'Mat_PlayCourt',
 ])
 
 const tmpColor = new Color()
-const warmEmissive = new Color('#ffbe6b')
+const warmEmissive = new Color('#ffbc66')
+const poolEmissive = new Color('#36dbff')
 const selectedEmissive = new Color('#2262e3')
+const headlightEmissive = new Color('#fff3cf')
+const taillightEmissive = new Color('#ff241c')
 const zeroColor = new Color('#000000')
 
 interface UnitBindings {
   root: Object3D
   plasterMats: MeshStandardMaterial[]
   glassMats: MeshStandardMaterial[]
+  /** 0..1 arası eşik: akşam kararırken daire ışıklarının kademeli yanması için. */
+  duskThreshold: number
+  /** Gece tam parlaklık katsayısı (0.04 = sönük daire, 0.7..1.35 = sıcak ışık). */
+  nightBrightness: number
 }
 
 interface IndexedScene {
@@ -61,7 +73,14 @@ interface IndexedScene {
   coresByBlock: Map<string, Object3D>
   lampMats: MeshStandardMaterial[]
   lobbyMats: MeshStandardMaterial[]
+  balconyLightMats: MeshStandardMaterial[]
+  poolLightMats: MeshStandardMaterial[]
+  poolWaterMats: MeshStandardMaterial[]
+  contextLitMats: MeshStandardMaterial[]
+  headlightMats: MeshStandardMaterial[]
+  taillightMats: MeshStandardMaterial[]
   clonedMaterials: MeshStandardMaterial[]
+  textures: ProceduralTextureSet
 }
 
 function resolveUnitIdFromHit(obj: Object3D | null): UnitId | null {
@@ -74,8 +93,47 @@ function resolveUnitIdFromHit(obj: Object3D | null): UnitId | null {
   return null
 }
 
+function applyMicroPbrTexture(mat: MeshStandardMaterial, textures: ProceduralTextureSet): void {
+  const n = mat.name
+  if (
+    n.startsWith('Mat_UnitPlaster') ||
+    n.startsWith('Mat_Slab') ||
+    n.startsWith('Mat_Core') ||
+    n.startsWith('Mat_WallStone') ||
+    n.startsWith('Mat_StoneSill') ||
+    n.startsWith('Mat_ContextBuilding')
+  ) {
+    mat.bumpMap = textures.plasterBump
+    mat.bumpScale = 0.045
+  } else if (n.startsWith('Mat_WoodAccent') || n.startsWith('Mat_TimberDeck')) {
+    mat.bumpMap = textures.woodBump
+    mat.bumpScale = 0.08
+  } else if (
+    n.startsWith('Mat_Paving') ||
+    n.startsWith('Mat_Sidewalk') ||
+    n.startsWith('Mat_PoolCoping') ||
+    n.startsWith('Mat_Plinth') ||
+    n.startsWith('Mat_SitePad')
+  ) {
+    mat.bumpMap = textures.stoneTileBump
+    mat.bumpScale = 0.06
+  } else if (n.startsWith('Mat_Asphalt')) {
+    mat.bumpMap = textures.asphaltBump
+    mat.bumpScale = 0.075
+  } else if (n.startsWith('Mat_Grass') || n.startsWith('Mat_ParkGrass')) {
+    mat.bumpMap = textures.grassBump
+    mat.bumpScale = 0.09
+  } else if (n.startsWith('Mat_PoolWater')) {
+    mat.bumpMap = textures.waterBump
+    mat.bumpScale = 0.14
+    mat.roughness = 0.06
+    mat.metalness = 0.18
+  }
+}
+
 function prepareIndexedScene(source: Object3D): IndexedScene {
   const root = source.clone(true)
+  const textures = createProceduralTextures()
   const units = new Map<UnitId, UnitBindings>()
   const balconies = new Map<UnitId, Object3D>()
   const slabsByBlock = new Map<string, Array<{ floor: number; obj: Object3D }>>()
@@ -83,17 +141,23 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
   const coresByBlock = new Map<string, Object3D>()
   const lampMats: MeshStandardMaterial[] = []
   const lobbyMats: MeshStandardMaterial[] = []
+  const balconyLightMats: MeshStandardMaterial[] = []
+  const poolLightMats: MeshStandardMaterial[] = []
+  const poolWaterMats: MeshStandardMaterial[] = []
+  const contextLitMats: MeshStandardMaterial[] = []
+  const headlightMats: MeshStandardMaterial[] = []
+  const taillightMats: MeshStandardMaterial[] = []
   const clonedMaterials: MeshStandardMaterial[] = []
 
-  // Paylaşılan sahne ışık materyallerini tek kopya olarak ayır (StrictMode güvenli)
   const sharedClones = new Map<MeshStandardMaterial, MeshStandardMaterial>()
-  const getSharedClone = (mat: MeshStandardMaterial, bucket: MeshStandardMaterial[]) => {
+  const getSharedClone = (mat: MeshStandardMaterial, bucket?: MeshStandardMaterial[]) => {
     let clone = sharedClones.get(mat)
     if (!clone) {
       clone = mat.clone()
+      applyMicroPbrTexture(clone, textures)
       sharedClones.set(mat, clone)
       clonedMaterials.push(clone)
-      bucket.push(clone)
+      if (bucket) bucket.push(clone)
     }
     return clone
   }
@@ -109,6 +173,7 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
         const matName = child.material.name
         if (matName.startsWith('Mat_UnitPlaster')) {
           const clone = child.material.clone()
+          applyMicroPbrTexture(clone, textures)
           child.material = clone
           plasterMats.push(clone)
           clonedMaterials.push(clone)
@@ -119,7 +184,11 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
           clonedMaterials.push(clone)
         }
       })
-      units.set(uId, { root: obj, plasterMats, glassMats })
+      const num = Number(uId.split('-')[1]) || 1
+      const hash = (num * 17 + uId.charCodeAt(0) * 7) % 10
+      const duskThreshold = (hash % 5) * 0.16
+      const nightBrightness = hash < 3 ? 0.05 : 0.72 + (hash % 4) * 0.22
+      units.set(uId, { root: obj, plasterMats, glassMats, duskThreshold, nightBrightness })
       return
     }
 
@@ -149,24 +218,45 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
     }
   })
 
-  // 2) Gölgeler, şeffaf camlar ve gece/gün batımı ışık materyalleri
+  // 2) Gölgeler, PBR mikro dokular, şeffaf camlar ve dinamik gece ışık materyalleri
   root.traverse((obj) => {
     if (!(obj instanceof Mesh)) return
     const mat = obj.material
     if (!(mat instanceof MeshStandardMaterial)) return
 
     const mName = mat.name
-    obj.receiveShadow = mName !== 'Mat_BalconyGlass' && mName !== 'Mat_LampGlow'
+    obj.receiveShadow = mName !== 'Mat_BalconyGlass' && mName !== 'Mat_LampGlow' && mName !== 'Mat_PoolLight'
     obj.castShadow = !NO_CAST_MATS.has(mName)
 
+    if (mName.startsWith('Mat_UnitPlaster') || mName.startsWith('Mat_WindowGlass')) {
+      return
+    }
+
     if (mName.startsWith('Mat_BalconyGlass')) {
-      mat.transparent = true
-      mat.opacity = 0.36
-      mat.depthWrite = false
+      const clone = getSharedClone(mat)
+      clone.transparent = true
+      clone.opacity = 0.34
+      clone.depthWrite = false
+      obj.material = clone
     } else if (mName.startsWith('Mat_LampGlow')) {
       obj.material = getSharedClone(mat, lampMats)
     } else if (mName.startsWith('Mat_LobbyGlow')) {
       obj.material = getSharedClone(mat, lobbyMats)
+    } else if (mName.startsWith('Mat_BalconyLight')) {
+      obj.material = getSharedClone(mat, balconyLightMats)
+    } else if (mName.startsWith('Mat_PoolLight')) {
+      obj.material = getSharedClone(mat, poolLightMats)
+    } else if (mName.startsWith('Mat_PoolWater')) {
+      obj.material = getSharedClone(mat, poolWaterMats)
+    } else if (mName.startsWith('Mat_ContextLitWindow')) {
+      obj.material = getSharedClone(mat, contextLitMats)
+    } else if (mName.startsWith('Mat_CarHeadlight')) {
+      obj.material = getSharedClone(mat, headlightMats)
+    } else if (mName.startsWith('Mat_CarTaillight')) {
+      obj.material = getSharedClone(mat, taillightMats)
+    } else {
+      // Diğer tüm mimari materyaller (traverten, ahşap, asfalt, çim, kaldırım...)
+      obj.material = getSharedClone(mat)
     }
   })
 
@@ -179,56 +269,27 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
     coresByBlock,
     lampMats,
     lobbyMats,
+    balconyLightMats,
+    poolLightMats,
+    poolWaterMats,
+    contextLitMats,
+    headlightMats,
+    taillightMats,
     clonedMaterials,
+    textures,
   }
 }
 
-function interiorIntensityFor(mode: LightingMode, unitNumber: number, isSelected: boolean): number {
-  if (isSelected) return mode === 'evening' ? 1.55 : mode === 'golden' ? 0.65 : 0.2
-  if (mode === 'day') return 0.0
-  // Gün batımı ve akşamda dairelerin ~%65'inde sıcak ev içi ışığı (gerçekçi mimari ritim)
-  const hash = (unitNumber * 17 + 5) % 10
-  if (mode === 'golden') return hash < 4 ? 0.42 : 0.06
-  if (hash < 3) return 0.05 // sönük daire
-  return 0.72 + (hash % 4) * 0.22
-}
-
-function SelectedUnitFrame() {
-  const project = useSimulatorStore((s) => s.project)
-  const selectedUnitId = useSimulatorStore((s) => s.selectedUnitId)
-
-  const transform = useMemo(() => {
-    if (!project || !selectedUnitId) return null
-    const unit = project.units.find((u) => u.id === selectedUnitId)
-    const block = unit ? findBlock(project, unit.blockId) : undefined
-    if (!unit || !block) return null
-    const pos = unitWorldCenter(block, unit, new Vector3())
-    return { pos: [pos.x, pos.y, pos.z] as [number, number, number], rotY: block.rotationY }
-  }, [project, selectedUnitId])
-
-  if (!transform) return null
-
-  return (
-    <mesh position={transform.pos} rotation={[0, transform.rotY, 0]} raycast={() => null}>
-      <boxGeometry args={[D.unitWidth + 0.16, unitHeight() + 0.12, D.unitDepth + 0.16]} />
-      <meshBasicMaterial color={SCENE_COLORS.selected} transparent opacity={0.12} depthWrite={false} />
-      <Edges scale={1.004} color="#ffffff" lineWidth={2} />
-    </mesh>
-  )
-}
-
-function applySceneVisuals(
+function applyStructureAndSelection(
   indexed: IndexedScene,
   project: NonNullable<ReturnType<typeof useSimulatorStore.getState>['project']>,
   selectedUnitId: UnitId | null,
   hoveredUnitId: UnitId | null,
   filter: ReturnType<typeof useSimulatorStore.getState>['filter'],
   cutawayEnabled: boolean,
-  lightingMode: LightingMode,
 ): void {
   const state = useSimulatorStore.getState()
 
-  // 1) Blok bazlı kat kesiti (döşemeler, çatı, çekirdek)
   const visibleFloorsByBlock = new Map<string, number>()
   for (const block of project.blocks) {
     const visibleFloors = visibleFloorCountFor(state, block.id, block.floorCount)
@@ -237,9 +298,7 @@ function applySceneVisuals(
       cutawayEnabled && selectedUnitId !== null && state.unitsById.get(selectedUnitId)?.blockId === block.id
 
     const slabs = indexed.slabsByBlock.get(block.id) ?? []
-    for (const s of slabs) {
-      s.obj.visible = isSliced ? s.floor < visibleFloors : true
-    }
+    for (const s of slabs) s.obj.visible = isSliced ? s.floor < visibleFloors : true
 
     const roof = indexed.roofsByBlock.get(block.id)
     if (roof) roof.visible = !isSliced
@@ -248,7 +307,6 @@ function applySceneVisuals(
     if (core) core.scale.y = visibleFloors / block.floorCount
   }
 
-  // 2) Daire durum renkleri, seçim/hover vurgusu ve iç pencere parıltısı
   for (const unit of project.units) {
     const visibleFloors = visibleFloorsByBlock.get(unit.blockId) ?? 99
     const visible = unit.floor < visibleFloors
@@ -278,34 +336,114 @@ function applySceneVisuals(
           pm.emissiveIntensity = 0
         }
       }
-
-      const glowIntensity = interiorIntensityFor(lightingMode, unit.number, isSelected)
-      for (const gm of binding.glassMats) {
-        gm.emissive.copy(warmEmissive)
-        gm.emissiveIntensity = glowIntensity
-      }
     }
 
     const bal = indexed.balconies.get(unit.id)
     if (bal) bal.visible = visible
   }
+}
 
-  // 3) Sokak lambaları & lobi giriş ışıkları gün saatine göre yanar
-  const lampStrength = lightingMode === 'evening' ? 3.8 : lightingMode === 'golden' ? 1.8 : 0.35
-  const lobbyStrength = lightingMode === 'evening' ? 2.4 : lightingMode === 'golden' ? 1.3 : 0.55
-  for (const lm of indexed.lampMats) lm.emissiveIntensity = lampStrength
-  for (const lb of indexed.lobbyMats) lb.emissiveIntensity = lobbyStrength
+function applySolarEmissives(
+  indexed: IndexedScene,
+  hour: number,
+  selectedUnitId: UnitId | null,
+): void {
+  const solar = evaluateSolarState(hour)
+  const gFactor = solar.interiorGlowFactor
+  const lFactor = solar.exteriorLampFactor
+
+  // Daire pencere ışıkları: alacakaranlıkta kademeli olarak organik biçimde yanar
+  for (const [id, binding] of indexed.units) {
+    const isSelected = id === selectedUnitId
+    let intensity: number
+    if (isSelected) {
+      intensity = 0.18 + gFactor * 1.45
+    } else if (gFactor <= 0.01) {
+      intensity = 0
+    } else {
+      const localRamp = Math.max(0, Math.min(1, (gFactor - binding.duskThreshold) / (1 - binding.duskThreshold)))
+      intensity = localRamp * binding.nightBrightness
+    }
+    for (const gm of binding.glassMats) {
+      gm.emissive.copy(warmEmissive)
+      gm.emissiveIntensity = intensity
+    }
+  }
+
+  // Sokak lambaları, lobi, balkon alt spotları, su altı havuz ışıkları, çevre binalar & araç farları
+  for (const m of indexed.lampMats) {
+    m.emissive.copy(warmEmissive)
+    m.emissiveIntensity = 0.15 + lFactor * 4.2
+  }
+  for (const m of indexed.lobbyMats) {
+    m.emissive.copy(warmEmissive)
+    m.emissiveIntensity = 0.35 + lFactor * 2.2
+  }
+  for (const m of indexed.balconyLightMats) {
+    m.emissive.copy(warmEmissive)
+    m.emissiveIntensity = lFactor * 2.4
+  }
+  for (const m of indexed.poolLightMats) {
+    m.emissive.copy(poolEmissive)
+    m.emissiveIntensity = 0.15 + lFactor * 3.6
+  }
+  for (const m of indexed.poolWaterMats) {
+    m.emissive.copy(poolEmissive)
+    m.emissiveIntensity = lFactor * 0.28
+  }
+  for (const m of indexed.contextLitMats) {
+    m.emissive.copy(warmEmissive)
+    m.emissiveIntensity = gFactor * 0.65
+  }
+  for (const m of indexed.headlightMats) {
+    m.emissive.copy(headlightEmissive)
+    m.emissiveIntensity = lFactor * 3.5
+  }
+  for (const m of indexed.taillightMats) {
+    m.emissive.copy(taillightEmissive)
+    m.emissiveIntensity = lFactor * 3.2
+  }
+}
+
+function SelectedUnitFrame() {
+  const project = useSimulatorStore((s) => s.project)
+  const selectedUnitId = useSimulatorStore((s) => s.selectedUnitId)
+
+  const transform = useMemo(() => {
+    if (!project || !selectedUnitId) return null
+    const unit = project.units.find((u) => u.id === selectedUnitId)
+    const block = unit ? findBlock(project, unit.blockId) : undefined
+    if (!unit || !block) return null
+    const pos = unitWorldCenter(block, unit, new Vector3())
+    return { pos: [pos.x, pos.y, pos.z] as [number, number, number], rotY: block.rotationY }
+  }, [project, selectedUnitId])
+
+  if (!transform) return null
+
+  return (
+    <mesh position={transform.pos} rotation={[0, transform.rotY, 0]} raycast={() => null}>
+      <boxGeometry args={[D.unitWidth + 0.18, unitHeight() + 0.12, D.unitDepth + 0.18]} />
+      <meshBasicMaterial color={SCENE_COLORS.selected} transparent opacity={0.11} depthWrite={false} />
+      <Edges scale={1.004} color="#ffffff" lineWidth={2} />
+    </mesh>
+  )
+}
+
+function advanceWaterRipples(indexed: IndexedScene, dt: number): void {
+  indexed.textures.waterBump.offset.x = (indexed.textures.waterBump.offset.x + dt * 0.032) % 1
+  indexed.textures.waterBump.offset.y = (indexed.textures.waterBump.offset.y + dt * 0.021) % 1
 }
 
 interface GlbSiteSceneProps {
   url?: string
+  liveHourRef: React.MutableRefObject<number>
 }
 
 /**
- * Blender 5.3'ten üretilen mimari + çevre `.glb` sahnesini yükler ve
- * mevcut Zustand store (seçim, hover, filtre, kat kesiti, gün saati aydınlatması) ile sürer.
+ * Blender 5.3'ten üretilen mimari + çevre `.glb` sahnesini yükler, prosedürel PBR mikro dokuları
+ * uygular, havuz suyunu canlandırır ve 24 saatlik güneş motoruyla gece/gündüz ışıklarını sürer.
  */
-export function GlbSiteScene({ url = DEFAULT_GLB_PATH }: GlbSiteSceneProps) {
+export function GlbSiteScene({ url = DEFAULT_GLB_PATH, liveHourRef }: GlbSiteSceneProps) {
   const gltf = useGLTF(url)
   const indexed = useMemo(() => prepareIndexedScene(gltf.scene), [gltf.scene])
 
@@ -314,22 +452,34 @@ export function GlbSiteScene({ url = DEFAULT_GLB_PATH }: GlbSiteSceneProps) {
   const hoveredUnitId = useSimulatorStore((s) => s.hoveredUnitId)
   const filter = useSimulatorStore((s) => s.filter)
   const cutawayEnabled = useSimulatorStore((s) => s.cutawayEnabled)
-  const lightingMode = useSimulatorStore((s) => s.lightingMode)
+  const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
   const hoverUnit = useSimulatorStore((s) => s.hoverUnit)
   const selectUnit = useSimulatorStore((s) => s.selectUnit)
 
-  // Klonlanmış materyalleri unmount sırasında GPU'dan temizle
   useEffect(() => {
     return () => {
       for (const m of indexed.clonedMaterials) m.dispose()
+      indexed.textures.dispose()
     }
   }, [indexed])
 
-  // Daire renkleri, iç parıltılar ve kat kesiti görünürlüğü
   useLayoutEffect(() => {
     if (!project) return
-    applySceneVisuals(indexed, project, selectedUnitId, hoveredUnitId, filter, cutawayEnabled, lightingMode)
-  }, [indexed, project, selectedUnitId, hoveredUnitId, filter, cutawayEnabled, lightingMode])
+    applyStructureAndSelection(indexed, project, selectedUnitId, hoveredUnitId, filter, cutawayEnabled)
+  }, [indexed, project, selectedUnitId, hoveredUnitId, filter, cutawayEnabled])
+
+  useLayoutEffect(() => {
+    applySolarEmissives(indexed, timeOfDay, selectedUnitId)
+  }, [indexed, timeOfDay, selectedUnitId])
+
+  // Havuz suyu dalga kaydırması + zaman döngüsü açıkken anlık akıcı pencere/lamba geçişi
+  useFrame((_, delta) => {
+    const dt = Math.min(delta, 0.1)
+    advanceWaterRipples(indexed, dt)
+    if (useSimulatorStore.getState().cyclePlaying) {
+      applySolarEmissives(indexed, liveHourRef.current, useSimulatorStore.getState().selectedUnitId)
+    }
+  })
 
   const onPointerMove = (e: ThreeEvent<PointerEvent>) => {
     const id = resolveUnitIdFromHit(e.object)

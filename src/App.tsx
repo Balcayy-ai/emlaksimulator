@@ -5,6 +5,7 @@ import { SimulatorCanvas } from './scene/SimulatorCanvas'
 import { useSimulatorStore } from './store/useSimulatorStore'
 import { CommandPalette } from './ui/CommandPalette'
 import { ControlBar } from './ui/ControlBar'
+import { SolarPanel } from './ui/SolarPanel'
 import { TopBar } from './ui/TopBar'
 import { UnitDetailPanel } from './ui/UnitDetailPanel'
 import { UnitTable } from './ui/UnitTable'
@@ -39,7 +40,10 @@ export default function App() {
         <TopBar onOpenSearch={() => setCommandOpen(true)} />
         <UnitTable />
         <UnitDetailPanel />
-        <ControlBar />
+        <footer className="bottom-bar">
+          <ControlBar />
+          <SolarPanel />
+        </footer>
       </div>
       {commandOpen && <CommandPalette onClose={() => setCommandOpen(false)} />}
       {loadState === 'loading' && <div className="overlay-msg">Proje hazırlanıyor…</div>}

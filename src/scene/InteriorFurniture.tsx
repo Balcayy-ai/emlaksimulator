@@ -4,6 +4,7 @@ import type { Object3D } from 'three'
 import type { FurnitureSpec } from '../domain/floorPlans'
 import {
   type FlowInteriorTextures,
+  INTERIOR_HERO_GLB,
   INTERIOR_KIT_GLB,
   type PreparedInteriorKit,
   prepareInteriorKit,
@@ -16,12 +17,17 @@ interface BlenderFurnitureLayerProps {
 }
 
 /**
- * Blender 5.3 ile üretilen heykelsi iç mekân mobilya & galeri kiti (`interior-kit.glb`).
+ * Blender 5.3 mimari mobilya kiti (`interior-kit.glb`) + Khronos & Poly Haven CC0
+ * stüdyo taranmış hero mobilyaları (`interior-hero.glb`).
  * Yalnızca kullanıcı bir dairenin içine girdiğinde talep üzerine yüklenir.
  */
 export function BlenderFurnitureLayer({ items, flowTextures, onKitReady }: BlenderFurnitureLayerProps) {
-  const gltf = useGLTF(INTERIOR_KIT_GLB)
-  const kit = useMemo(() => prepareInteriorKit(gltf.scene, flowTextures), [gltf.scene, flowTextures])
+  const kitGltf = useGLTF(INTERIOR_KIT_GLB)
+  const heroGltf = useGLTF(INTERIOR_HERO_GLB)
+  const kit = useMemo(
+    () => prepareInteriorKit(kitGltf.scene, heroGltf.scene, flowTextures),
+    [kitGltf.scene, heroGltf.scene, flowTextures],
+  )
 
   useEffect(() => {
     onKitReady(kit)

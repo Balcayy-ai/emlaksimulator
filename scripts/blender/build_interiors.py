@@ -133,6 +133,14 @@ def build_materials() -> Dict[str, bpy.types.Material]:
             emission=(1.0, 0.52, 0.14),
             emission_strength=2.2,
         ),
+        "tv_screen": make_mat(
+            "MatInt_TvScreen",
+            (0.95, 0.94, 0.92, 1.0),
+            roughness=0.14,
+            metallic=0.06,
+            emission=(1.0, 0.97, 0.92),
+            emission_strength=0.25,
+        ),
     }
 
 
@@ -466,9 +474,9 @@ def build_tv_unit(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection
     # Calacatta mermer üst tabla + ince soundbar
     b.box((0.0, 0.485, 0.025), (2.54, 0.038, 0.47), "marble", bevel=0.009, segments=2)
     b.box((0.0, 0.54, -0.04), (1.04, 0.055, 0.09), "charcoal", bevel=0.012, segments=2)
-    # 65" ultra ince çerçeveli OLED TV
+    # 65" ultra ince çerçeveli OLED TV (düzlemsel UV kaplı ambiyans galeri ekranı)
     b.box((0.0, 1.38, -0.13), (1.64, 0.94, 0.032), "charcoal", bevel=0.006, segments=1)
-    b.box((0.0, 1.38, -0.112), (1.58, 0.88, 0.01), "screen")
+    b.uv_quad_front((0.0, 1.38, -0.111), 1.56, 0.86, "tv_screen")
     # Konsol üstü pirinç küre, kitap ve seramik heykel
     b.sphere((-0.96, 0.565, 0.06), (0.065, 0.065, 0.065), "brass", subdiv=2)
     b.box((-0.72, 0.525, 0.06), (0.26, 0.032, 0.19), "book_ochre", bevel=0.004)

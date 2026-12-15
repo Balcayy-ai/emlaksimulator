@@ -30,6 +30,7 @@
   --sold-ink: #7d4044;
 
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --shadow-card: 0 12px 32px rgba(20, 22, 26, 0.09), 0 1px 2px rgba(20, 22, 26, 0.05);
   --shadow-dock: 0 20px 44px rgba(10, 12, 16, 0.28), 0 2px 6px rgba(10, 12, 16, 0.16);
 
@@ -1824,6 +1825,205 @@ p {
   color: var(--sold-ink);
 }
 
+/* ---------- Mobil Alt Çekmece (Apple / 21st.dev Sheet) ---------- */
+.mobile-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(14, 16, 20, 0.34);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: mobile-backdrop-in 220ms ease-out;
+}
+
+.mobile-sheet-floating {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.mobile-sheet {
+  pointer-events: auto;
+  width: 100%;
+  max-width: 560px;
+  max-height: min(78dvh, 620px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 20px 20px 0 0;
+  background: rgba(252, 250, 246, 0.96);
+  backdrop-filter: blur(24px) saturate(1.35);
+  -webkit-backdrop-filter: blur(24px) saturate(1.35);
+  border: 1px solid var(--line);
+  border-bottom: 0;
+  box-shadow:
+    0 -18px 48px rgba(14, 16, 20, 0.2),
+    0 -1px 0 rgba(255, 255, 255, 0.9) inset;
+  overflow: hidden;
+  animation: mobile-sheet-up 340ms var(--ease-sheet);
+  transition: transform 280ms var(--ease-sheet);
+  will-change: transform;
+}
+
+.mobile-sheet.is-dragging {
+  transition: none;
+}
+
+.mobile-sheet-top {
+  flex-shrink: 0;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+
+.mobile-sheet.is-dragging .mobile-sheet-top {
+  cursor: grabbing;
+}
+
+.mobile-sheet-drag-zone {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 16px 8px;
+}
+
+.mobile-sheet-handle {
+  width: 38px;
+  height: 4.5px;
+  border-radius: 999px;
+  background: rgba(20, 22, 26, 0.22);
+}
+
+.mobile-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 0 12px 12px 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.mobile-sheet-heading {
+  min-width: 0;
+  flex: 1;
+}
+
+.mobile-sheet-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.mobile-sheet-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.mobile-sheet-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.mobile-sheet-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  color: var(--ink-soft);
+  transition:
+    transform 150ms var(--ease-out),
+    background-color 150ms ease,
+    color 150ms ease;
+}
+
+.mobile-sheet-close:active {
+  transform: scale(0.93);
+}
+
+.mobile-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 14px 18px max(18px, env(safe-area-inset-bottom));
+}
+
+.mobile-sheet-detail {
+  max-height: min(56dvh, 460px);
+}
+
+.mobile-sheet-detail .primary-cta,
+.mobile-sheet-detail .secondary-cta {
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.mobile-sheet-units .block-tabs button {
+  min-height: 44px;
+  font-size: 13px;
+}
+
+.mobile-sheet-units .floor-grid {
+  gap: 6px;
+  overflow-y: visible;
+  padding-right: 0;
+}
+
+.mobile-sheet-units .floor-row {
+  gap: 6px;
+}
+
+.mobile-sheet-units .unit-cell {
+  min-height: 44px;
+  border-radius: 9px;
+  font-size: 12.5px;
+}
+
+.mobile-sheet-blueprint .blueprint-svg {
+  max-height: min(44dvh, 320px);
+}
+
+.mobile-sheet-trigger {
+  min-height: 44px;
+  padding: 0 12px 0 15px;
+  border-radius: 999px;
+  background: rgba(252, 250, 246, 0.94);
+  box-shadow:
+    0 10px 28px rgba(14, 16, 20, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.mobile-sheet-trigger .expand-badge {
+  width: auto;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+}
+
 /* ---------- Hover yalnızca ince işaretçide (dokunmatik koruma) ---------- */
 @media (hover: hover) and (pointer: fine) {
   .primary-cta:hover:not(:disabled) {
@@ -1915,6 +2115,36 @@ p {
   .block-label:hover {
     transform: scale(1.08);
   }
+
+  .mobile-sheet-close:hover {
+    background: rgba(20, 22, 26, 0.09);
+    color: var(--ink);
+  }
+
+  .mobile-sheet-trigger:hover {
+    border-color: var(--line-strong);
+    background: #fff;
+  }
+}
+
+@keyframes mobile-sheet-up {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes mobile-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes dossier-in {
@@ -1937,7 +2167,8 @@ p {
 
 /* ---------- Mobil / Dar Ekran ---------- */
 @media (max-width: 960px) {
-  .ui-layer {
+  .ui-layer,
+  .ui-layer.is-interior {
     grid-template-columns: 1fr;
     grid-template-rows: auto auto 1fr auto auto;
     grid-template-areas:
@@ -1960,9 +2191,15 @@ p {
   }
 
   .cmd-trigger {
-    width: 40px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     justify-content: center;
+  }
+
+  .surface-icon-btn {
+    width: 44px;
+    height: 44px;
   }
 
   .unit-table {
@@ -1988,8 +2225,35 @@ p {
     width: 100%;
   }
 
-  .blueprint-svg {
-    max-height: 175px;
+  .interior-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .interior-top-left,
+  .interior-top-right {
+    justify-content: space-between;
+  }
+
+  .back-exterior-btn,
+  .interior-share-btn {
+    min-height: 44px;
+  }
+
+  .interior-plate {
+    flex: 1 1 200px;
+    padding: 7px 12px;
+  }
+
+  .interior-plate-title h1 {
+    font-size: 22px;
+  }
+
+  .interior-sun-badge {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 11.5px;
   }
 
   .interior-plate-price,

@@ -1,9 +1,10 @@
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { LayoutGrid, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { matchesFilter, STATUS_LABEL } from '../domain/filters'
 import type { Unit } from '../domain/types'
 import { floorLabel } from '../domain/units'
 import { useSimulatorStore } from '../store/useSimulatorStore'
+import { MobileSheet, ViewportSwitch } from './MobileSheet'
 
 /**
  * Mimari kat & daire seçici. Satış sunumunda ekranı açmak için tek tıkla sol kenara daraltılabilir.
@@ -18,6 +19,7 @@ export function UnitTable() {
   const hoverUnit = useSimulatorStore((s) => s.hoverUnit)
   const activeBlockId = useSimulatorStore((s) => s.activeBlockId ?? s.project?.blocks[0]?.id)
   const [collapsed, setCollapsed] = useState(false)
+  const [mobileOpen, setMobileOpen] = useState(false)
 
   const block = project?.blocks.find((b) => b.id === activeBlockId)
 
@@ -47,42 +49,8 @@ export function UnitTable() {
 
   if (!project || !block) return null
 
-  if (collapsed) {
-    return (
-      <div className="table-collapsed-anchor">
-        <button
-          type="button"
-          className="expand-table-btn"
-          onClick={() => setCollapsed(false)}
-          aria-expanded={false}
-        >
-          <PanelLeftOpen size={15} strokeWidth={1.75} aria-hidden="true" />
-          <span>Kat Planı</span>
-          <span className="expand-badge">{block.id}</span>
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <aside className="unit-table arch-card" aria-label="Blok ve kat seçici">
-      <div className="card-head">
-        <div>
-          <p className="mono-kicker">Kat Matrisi</p>
-          <h2>{block.name}</h2>
-        </div>
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={() => setCollapsed(true)}
-          title="Paneli gizle"
-          aria-label="Kat matrisini gizle"
-          aria-expanded={true}
-        >
-          <PanelLeftClose size={15} strokeWidth={1.75} />
-        </button>
-      </div>
-
+  const renderMatrixBody = (onUnitPicked?: () => void) => (
+    <>
       <div className="block-tabs" role="tablist" aria-label="Bloklar">
         {project.blocks.map((b) => (
           <button
@@ -134,7 +102,10 @@ export function UnitTable() {
                   title={`Daire ${u.number} · ${floorLabel(u.floor)} · ${u.layout} · ${STATUS_LABEL[u.status]}`}
                   aria-label={`Daire ${u.number}, ${floorLabel(u.floor)}, ${u.layout}, ${STATUS_LABEL[u.status]}`}
                   aria-pressed={u.id === selectedUnitId}
-                  onClick={() => selectUnit(u.id)}
+                  onClick={() => {
+                    selectUnit(u.id)
+                    onUnitPicked?.()
+                  }}
                   onMouseEnter={() => hoverUnit(u.id)}
                   onMouseLeave={() => hoverUnit(null)}
                 >
@@ -145,6 +116,77 @@ export function UnitTable() {
           </div>
         ))}
       </div>
-    </aside>
+    </>
+  )
+
+  return (
+    <ViewportSwitch
+      mobile={() => (
+        <>
+          <div className="table-collapsed-anchor">
+            <button
+              type="button"
+              className="expand-table-btn mobile-sheet-trigger"
+              onClick={() => setMobileOpen(true)}
+              aria-expanded={mobileOpen}
+              aria-haspopup="dialog"
+              aria-label="Daire listesini aç"
+            >
+              <LayoutGrid size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>Daireler</span>
+              <span className="expand-badge">{block.id}</span>
+            </button>
+          </div>
+
+          <MobileSheet
+            open={mobileOpen}
+            onClose={() => setMobileOpen(false)}
+            kicker="Kat Matrisi"
+            title={block.name}
+            ariaLabel="Blok ve kat seçici"
+            className="mobile-sheet-units"
+          >
+            {renderMatrixBody(() => setMobileOpen(false))}
+          </MobileSheet>
+        </>
+      )}
+      desktop={() =>
+        collapsed ? (
+          <div className="table-collapsed-anchor">
+            <button
+              type="button"
+              className="expand-table-btn"
+              onClick={() => setCollapsed(false)}
+              aria-expanded={false}
+            >
+              <PanelLeftOpen size={15} strokeWidth={1.75} aria-hidden="true" />
+              <span>Kat Planı</span>
+              <span className="expand-badge">{block.id}</span>
+            </button>
+          </div>
+        ) : (
+          <aside className="unit-table arch-card" aria-label="Blok ve kat seçici">
+            <div className="card-head">
+              <div>
+                <p className="mono-kicker">Kat Matrisi</p>
+                <h2>{block.name}</h2>
+              </div>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setCollapsed(true)}
+                title="Paneli gizle"
+                aria-label="Kat matrisini gizle"
+                aria-expanded={true}
+              >
+                <PanelLeftClose size={15} strokeWidth={1.75} />
+              </button>
+            </div>
+
+            {renderMatrixBody()}
+          </aside>
+        )
+      }
+    />
   )
 }

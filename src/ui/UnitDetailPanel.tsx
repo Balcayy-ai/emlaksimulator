@@ -7,6 +7,7 @@ import { findBlock, floorLabel } from '../domain/units'
 import { SLOT_GEOMETRY, unitFacadeAnchor } from '../scene/layout'
 import { evaluateUnitSunlight, formatClock, SEASON_MAP } from '../scene/solar'
 import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
+import { MobileSheet, ViewportSwitch } from './MobileSheet'
 
 export function UnitDetailPanel() {
   const unit = useSelectedUnit()
@@ -51,27 +52,15 @@ export function UnitDetailPanel() {
 
   const pricePerSqm = Math.round(unit.price / unit.grossArea)
   const balconyText = unit.hasBalcony ? 'Geniş Balkon' : unit.floor === 0 ? 'Bahçe Katı' : 'Fransız Balkon'
+  const statusPill = (
+    <span className={`status-pill status-${unit.status}`}>
+      <i className={`dot dot-${unit.status}`} aria-hidden="true" />
+      {STATUS_LABEL[unit.status]}
+    </span>
+  )
 
-  return (
-    <aside className="detail arch-card" aria-label="Daire detayı" aria-live="polite">
-      <div className="card-head">
-        <div>
-          <p className="mono-kicker">
-            {unit.blockId} Blok · {floorLabel(unit.floor)}
-          </p>
-          <div className="detail-title-row">
-            <h2>Daire {unit.number}</h2>
-            <span className={`status-pill status-${unit.status}`}>
-              <i className={`dot dot-${unit.status}`} aria-hidden="true" />
-              {STATUS_LABEL[unit.status]}
-            </span>
-          </div>
-        </div>
-        <button type="button" className="icon-btn" onClick={() => selectUnit(null)} aria-label="Kapat">
-          <X size={16} strokeWidth={1.75} />
-        </button>
-      </div>
-
+  const detailBody = (
+    <>
       <div className="spec-grid">
         <div className="spec-tile">
           <span className="spec-label">
@@ -158,6 +147,46 @@ export function UnitDetailPanel() {
           </button>
         </div>
       </div>
-    </aside>
+    </>
+  )
+
+  return (
+    <ViewportSwitch
+      mobile={() => (
+        <MobileSheet
+          open
+          modal={false}
+          onClose={() => selectUnit(null)}
+          kicker={`${unit.blockId} Blok · ${floorLabel(unit.floor)}`}
+          title={`Daire ${unit.number}`}
+          titleBadge={statusPill}
+          ariaLabel="Daire detayı"
+          ariaLive="polite"
+          className="mobile-sheet-detail"
+        >
+          {detailBody}
+        </MobileSheet>
+      )}
+      desktop={() => (
+        <aside className="detail arch-card" aria-label="Daire detayı" aria-live="polite">
+          <div className="card-head">
+            <div>
+              <p className="mono-kicker">
+                {unit.blockId} Blok · {floorLabel(unit.floor)}
+              </p>
+              <div className="detail-title-row">
+                <h2>Daire {unit.number}</h2>
+                {statusPill}
+              </div>
+            </div>
+            <button type="button" className="icon-btn" onClick={() => selectUnit(null)} aria-label="Kapat">
+              <X size={16} strokeWidth={1.75} />
+            </button>
+          </div>
+
+          {detailBody}
+        </aside>
+      )}
+    />
   )
 }

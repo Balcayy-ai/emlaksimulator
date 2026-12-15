@@ -25,6 +25,7 @@ import { findBlock, floorLabel } from '../domain/units'
 import { SLOT_GEOMETRY, unitFacadeAnchor } from '../scene/layout'
 import { evaluateSolarState, evaluateUnitSunlight, formatClock } from '../scene/solar'
 import { useSelectedUnit, useSimulatorStore } from '../store/useSimulatorStore'
+import { MobileSheet, ViewportSwitch } from './MobileSheet'
 
 function northAngleDegForFacing(facing: Facing): number {
   if (facing === 'south') return 0
@@ -308,6 +309,7 @@ export function InteriorHud() {
   const selectRoom = useSimulatorStore((s) => s.selectRoom)
 
   const [collapsed, setCollapsed] = useState(false)
+  const [mobilePlanOpen, setMobilePlanOpen] = useState(false)
   const [copied, setCopied] = useState(false)
 
   const plan = useMemo(() => (unit ? getFloorPlanForLayout(unit.layout) : null), [unit])
@@ -413,52 +415,97 @@ export function InteriorHud() {
         </div>
       </header>
 
-      {collapsed ? (
-        <div className="table-collapsed-anchor">
-          <button
-            type="button"
-            className="expand-table-btn"
-            onClick={() => setCollapsed(false)}
-            aria-label="Kat planını göster"
-          >
-            <MapIcon size={15} strokeWidth={1.8} aria-hidden="true" />
-            <span>Kat Planı</span>
-            <span className="expand-badge">{unit.layout}</span>
-          </button>
-        </div>
-      ) : (
-        <aside className="blueprint-card arch-card" aria-label="İnteraktif 2D kat planı">
-          <div className="card-head">
-            <div>
-              <p className="mono-kicker">İnteraktif Kat Planı</p>
-              <h2>
-                {unit.layout} · {unit.netArea} m² Net
-              </h2>
-            </div>
-            <div className="bp-head-actions">
-              <FloorPlanCompass facing={unit.facing} sunLocalDir={sunLocalDir} isDaylight={solar.isDaylight} />
+      <ViewportSwitch
+        mobile={() => (
+          <>
+            <div className="table-collapsed-anchor">
               <button
                 type="button"
-                className="icon-btn"
-                onClick={() => setCollapsed(true)}
-                aria-label="Kat planını gizle"
-                title="Gizle"
+                className="expand-table-btn mobile-sheet-trigger"
+                onClick={() => setMobilePlanOpen(true)}
+                aria-expanded={mobilePlanOpen}
+                aria-haspopup="dialog"
+                aria-label="Kat planını göster"
               >
-                <PanelLeftClose size={16} strokeWidth={1.75} />
+                <MapIcon size={15} strokeWidth={1.8} aria-hidden="true" />
+                <span>Kat Planı</span>
+                <span className="expand-badge">{unit.layout}</span>
               </button>
             </div>
-          </div>
 
-          <FloorPlanSvg
-            plan={plan}
-            rooms={visibleRooms}
-            activeRoomId={activeRoomId}
-            onSelectRoom={(id, walk) => selectRoom(id, walk)}
-          />
+            <MobileSheet
+              open={mobilePlanOpen}
+              onClose={() => setMobilePlanOpen(false)}
+              kicker="İnteraktif Kat Planı"
+              title={`${unit.layout} · ${unit.netArea} m² Net`}
+              headerRight={
+                <FloorPlanCompass facing={unit.facing} sunLocalDir={sunLocalDir} isDaylight={solar.isDaylight} />
+              }
+              ariaLabel="İnteraktif 2D kat planı"
+              className="mobile-sheet-blueprint"
+            >
+              <FloorPlanSvg
+                plan={plan}
+                rooms={visibleRooms}
+                activeRoomId={activeRoomId}
+                onSelectRoom={(id, walk) => {
+                  selectRoom(id, walk)
+                  setMobilePlanOpen(false)
+                }}
+              />
+              <p className="blueprint-hint">Odaya dokun: kamerayı odakla</p>
+            </MobileSheet>
+          </>
+        )}
+        desktop={() =>
+          collapsed ? (
+            <div className="table-collapsed-anchor">
+              <button
+                type="button"
+                className="expand-table-btn"
+                onClick={() => setCollapsed(false)}
+                aria-label="Kat planını göster"
+              >
+                <MapIcon size={15} strokeWidth={1.8} aria-hidden="true" />
+                <span>Kat Planı</span>
+                <span className="expand-badge">{unit.layout}</span>
+              </button>
+            </div>
+          ) : (
+            <aside className="blueprint-card arch-card" aria-label="İnteraktif 2D kat planı">
+              <div className="card-head">
+                <div>
+                  <p className="mono-kicker">İnteraktif Kat Planı</p>
+                  <h2>
+                    {unit.layout} · {unit.netArea} m² Net
+                  </h2>
+                </div>
+                <div className="bp-head-actions">
+                  <FloorPlanCompass facing={unit.facing} sunLocalDir={sunLocalDir} isDaylight={solar.isDaylight} />
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => setCollapsed(true)}
+                    aria-label="Kat planını gizle"
+                    title="Gizle"
+                  >
+                    <PanelLeftClose size={16} strokeWidth={1.75} />
+                  </button>
+                </div>
+              </div>
 
-          <p className="blueprint-hint">Odaya tıkla: odaklan · Çift tıkla: 1. şahıs yürü</p>
-        </aside>
-      )}
+              <FloorPlanSvg
+                plan={plan}
+                rooms={visibleRooms}
+                activeRoomId={activeRoomId}
+                onSelectRoom={(id, walk) => selectRoom(id, walk)}
+              />
+
+              <p className="blueprint-hint">Odaya tıkla: odaklan · Çift tıkla: 1. şahıs yürü</p>
+            </aside>
+          )
+        }
+      />
     </>
   )
 }

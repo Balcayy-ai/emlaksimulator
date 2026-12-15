@@ -1,3 +1,4 @@
+import { ContactShadows } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react'
 import type { MeshStandardMaterial, PointLight } from 'three'
@@ -263,8 +264,12 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
   }, [plan, unit])
   const visibleFurniture = useMemo(() => {
     if (!plan || !unit) return []
-    return unit.hasBalcony ? plan.furniture : plan.furniture.filter((f) => f.kind !== 'balcony_lounge')
-  }, [plan, unit])
+    return plan.furniture.filter((f) => {
+      if (!unit.hasBalcony && (f.kind === 'balcony_lounge' || f.z > plan.depth / 2 + 0.1)) return false
+      if (interiorCameraMode === 'dollhouse' && f.kind === 'pendant_lamp') return false
+      return true
+    })
+  }, [plan, unit, interiorCameraMode])
 
   if (!unit || !plan) return null
 
@@ -273,6 +278,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
   const rotY = facingToRotationY(unit.facing)
   const balconyRoom = unit.hasBalcony ? plan.rooms.find((r) => r.id === 'balkon') : null
   const salonRoom = visibleRooms.find((r) => r.id === 'salon')
+  const bathRoom = visibleRooms.find((r) => r.id === 'banyo')
   const tvSpec = visibleFurniture.find((f) => f.kind === 'tv_unit')
 
   const floorMaterialFor = (type: FloorMaterialType): MeshStandardMaterial => {
@@ -313,6 +319,59 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
 
       {/* Oda zemini ışınlanma halkaları (izole abonelik) */}
       <RoomTeleportRings rooms={visibleRooms} />
+
+      {/* Tek seferlik pişirilmiş temas gölgeleri (0/kare GPU maliyeti, stüdyo derinliği) */}
+      <ContactShadows
+        key={`cs-${unit.id}-${plan.layout}`}
+        frames={1}
+        position={[0, 0.017, 0]}
+        opacity={0.42}
+        scale={16}
+        blur={2.0}
+        far={2.4}
+        resolution={512}
+      />
+
+      {/* Banyo ıslak hacim traverten taş duvar kaplamaları */}
+      {bathRoom && (
+        <group>
+          <mesh
+            position={[bathRoom.x, plan.ceilingHeight / 2, bathRoom.z - bathRoom.d / 2 + 0.132]}
+            scale={[bathRoom.w - 0.18, plan.ceilingHeight - 0.04, 0.014]}
+            geometry={G.box}
+            material={P.bathWall}
+            receiveShadow
+          />
+          <mesh
+            position={[
+              bathRoom.x + bathRoom.w / 2 - (plan.layout === '1+1' ? 0.132 : 0.082),
+              plan.ceilingHeight / 2,
+              bathRoom.z,
+            ]}
+            scale={[0.014, plan.ceilingHeight - 0.04, bathRoom.d - 0.24]}
+            geometry={G.box}
+            material={P.bathWall}
+            receiveShadow
+          />
+          {plan.layout !== '1+1' ? (
+            <mesh
+              position={[bathRoom.x - bathRoom.w / 2 + 0.082, plan.ceilingHeight / 2, bathRoom.z]}
+              scale={[0.014, plan.ceilingHeight - 0.04, bathRoom.d - 0.24]}
+              geometry={G.box}
+              material={P.bathWall}
+              receiveShadow
+            />
+          ) : (
+            <mesh
+              position={[bathRoom.x, plan.ceilingHeight / 2, bathRoom.z + bathRoom.d / 2 - 0.082]}
+              scale={[bathRoom.w - 0.22, plan.ceilingHeight - 0.04, 0.014]}
+              geometry={G.box}
+              material={P.bathWall}
+              receiveShadow
+            />
+          )}
+        </group>
+      )}
 
       {/* Balkon cam korkuluğu ve antrasit küpeşte */}
       {balconyRoom && (

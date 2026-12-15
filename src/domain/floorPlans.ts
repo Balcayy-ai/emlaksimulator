@@ -73,6 +73,11 @@ export type FurnitureKind =
   | 'wall_sconce'
   | 'art_living'
   | 'art_bedroom'
+  | 'pendant_lamp'
+  | 'sheen_chair'
+  | 'study_chair'
+  | 'flower_vase'
+  | 'ceramic_vase'
 
 export interface FurnitureSpec {
   id: string
@@ -216,6 +221,11 @@ const PLAN_1_PLUS_1: FloorPlanSpec = {
     { id: 'art1a', kind: 'art_living', x: -4.34, y: 1.56, z: -0.75, rotY: Math.PI / 2, scale: 0.84 },
     { id: 'sc1a', kind: 'wall_sconce', x: -4.36, y: 1.58, z: -1.78, rotY: Math.PI / 2 },
     { id: 'art1b', kind: 'art_bedroom', x: 4.34, y: 1.72, z: 1.5, rotY: -Math.PI / 2, scale: 0.78 },
+    // Stüdyo CC0 / Khronos Hero mobilya ve dekoratif parçalar
+    { id: 'fv1a', kind: 'flower_vase', x: -1.35, y: 0.406, z: 1.6, rotY: 0.4, scale: 0.9 },
+    { id: 'cv1a', kind: 'ceramic_vase', x: -3.28, y: 0.923, z: -2.65, rotY: 0.2, scale: 0.84 },
+    { id: 'sh1a', kind: 'sheen_chair', x: 1.78, z: 3.18, rotY: 2.45, scale: 0.84 },
+    { id: 'pend1a', kind: 'pendant_lamp', x: -2.6, y: CEILING_H, z: -2.55, rotY: 0, scale: 0.76 },
   ],
 }
 
@@ -397,6 +407,13 @@ const PLAN_2_PLUS_1: FloorPlanSpec = {
     { id: 'art2a', kind: 'art_living', x: -5.24, y: 1.56, z: -0.5, rotY: Math.PI / 2, scale: 0.88 },
     { id: 'sc2a', kind: 'wall_sconce', x: -5.26, y: 1.58, z: 0.58, rotY: Math.PI / 2 },
     { id: 'art2b', kind: 'art_bedroom', x: 5.24, y: 1.72, z: 2.1, rotY: -Math.PI / 2, scale: 0.8 },
+    // Stüdyo CC0 / Khronos Hero mobilya ve dekoratif parçalar
+    { id: 'fv2a', kind: 'flower_vase', x: -2.06, y: 0.406, z: 1.85, rotY: 0.32, scale: 0.92 },
+    { id: 'cv2a', kind: 'ceramic_vase', x: -3.68, y: 0.799, z: -2.4, rotY: 0.25, scale: 0.88 },
+    { id: 'sh2a', kind: 'sheen_chair', x: 1.58, z: 3.45, rotY: 2.48, scale: 0.88 },
+    { id: 'st2a', kind: 'study_chair', x: 1.65, z: -3.25, rotY: 0.85, scale: 0.86 },
+    { id: 'pend2a', kind: 'pendant_lamp', x: -3.65, y: CEILING_H, z: -2.4, rotY: 0, scale: 0.78 },
+    { id: 'pend2b', kind: 'pendant_lamp', x: -2.75, y: CEILING_H, z: -2.4, rotY: 0, scale: 0.78 },
   ],
 }
 
@@ -580,7 +597,7 @@ const PLAN_3_PLUS_1: FloorPlanSpec = {
   furniture: [
     { id: 'rug3', kind: 'rug', x: -3.2, z: 2.15, rotY: 0, scale: 1.15 },
     { id: 'sofa3', kind: 'l_sofa', x: -3.9, z: 1.9, rotY: Math.PI / 2, scale: 1.08 },
-    { id: 'ct3', kind: 'coffee_table', x: -2.6, z: 2.1, rotY: 0, scale: 1.1 },
+    { id: 'ct3', kind: 'coffee_table', x: -2.6, z: 2.1, rotY: 0, scale: 1.05 },
     { id: 'tv3', kind: 'tv_unit', x: -0.08, z: 2.2, rotY: -Math.PI / 2, scale: 1.08 },
     { id: 'din3', kind: 'dining_set', x: -2.9, z: -0.35, rotY: 0, scale: 1.06 },
     { id: 'lamp3', kind: 'floor_lamp', x: -5.45, z: 3.85, rotY: 0 },
@@ -608,6 +625,14 @@ const PLAN_3_PLUS_1: FloorPlanSpec = {
     { id: 'art3b', kind: 'art_bedroom', x: 0.56, y: 1.62, z: 2.55, rotY: Math.PI / 2, scale: 0.85 },
     { id: 'sc3c', kind: 'wall_sconce', x: 0.52, y: 1.62, z: 1.48, rotY: Math.PI / 2 },
     { id: 'sc3d', kind: 'wall_sconce', x: 0.52, y: 1.62, z: 3.62, rotY: Math.PI / 2 },
+    // Stüdyo CC0 / Khronos Hero mobilya ve dekoratif parçalar
+    { id: 'fv3a', kind: 'flower_vase', x: -2.55, y: 0.426, z: 2.08, rotY: 0.4, scale: 0.96 },
+    { id: 'cv3a', kind: 'ceramic_vase', x: -4.45, y: 0.893, z: -2.72, rotY: 0.25, scale: 0.95 },
+    { id: 'sh3a', kind: 'sheen_chair', x: 1.65, z: 3.85, rotY: 2.55, scale: 0.92 },
+    { id: 'st3a', kind: 'study_chair', x: 3.58, z: -2.65, rotY: 0.95, scale: 0.9 },
+    { id: 'plant3b', kind: 'plant', x: -5.45, z: 5.75, rotY: 0.8, scale: 0.78 },
+    { id: 'pend3a', kind: 'pendant_lamp', x: -4.42, y: CEILING_H, z: -2.7, rotY: 0, scale: 0.82 },
+    { id: 'pend3b', kind: 'pendant_lamp', x: -3.38, y: CEILING_H, z: -2.7, rotY: 0, scale: 0.82 },
   ],
 }
 

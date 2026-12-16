@@ -651,14 +651,27 @@ def build_vanity(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection)
 
 
 def build_shower(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
+    """Mermer duvar bağlantılı, çerçevesiz camlı lüks walk-in yağmur duş kabini (-Z ıslak duvar, -X cam bölme)."""
     b = AssetBuilder("ASSET_shower", mats)
-    b.box((0.0, 0.04, 0.0), (1.16, 0.08, 1.16), "travertine", bevel=0.01)
-    b.box((-0.56, 1.10, 0.0), (0.024, 2.12, 1.14), "glass")
-    b.box((-0.56, 2.16, 0.0), (0.032, 0.03, 1.16), "brass")
-    b.box((-0.56, 1.10, -0.57), (0.032, 2.12, 0.03), "brass")
-    b.cylinder((0.0, 2.18, -0.26), 0.012, 0.012, 0.42, "brass", segs=8, rot=(math.pi * 0.5, 0, 0))
-    b.cylinder((0.0, 2.14, -0.04), 0.14, 0.14, 0.02, "brass", segs=16)
-    b.cylinder((0.0, 1.15, -0.48), 0.055, 0.055, 0.04, "brass", segs=12, rot=(math.pi * 0.5, 0, 0))
+    # Düşük profilli traverten duş teknesi + pirinç lineer süzgeç
+    b.box((0.0, 0.035, 0.0), (1.16, 0.07, 1.16), "travertine", bevel=0.01)
+    b.box((0.0, 0.072, -0.44), (0.76, 0.008, 0.045), "brass")
+    # Çerçevesiz temperli walk-in cam bölme (-X kenarında, +Z tarafında açık giriş bırakır)
+    b.box((-0.56, 1.11, -0.18), (0.018, 2.08, 0.78), "glass")
+    # İnce pirinç duvar U-profili, alt profil ve üst denge çubuğu
+    b.box((-0.56, 1.11, -0.57), (0.026, 2.08, 0.024), "brass")
+    b.box((-0.56, 0.075, -0.18), (0.026, 0.02, 0.78), "brass")
+    b.box((-0.56, 2.15, -0.18), (0.026, 0.022, 0.78), "brass")
+    b.box((-0.56, 2.14, 0.19), (0.022, 0.022, 0.022), "brass")
+    # -Z duvarına tam yaslı dikey pirinç duş kolonu + termostatik batarya + yağmur başlığı
+    b.cylinder((0.0, 1.56, -0.545), 0.011, 0.011, 1.18, "brass", segs=10)
+    b.cylinder((0.0, 2.15, -0.565), 0.028, 0.028, 0.025, "brass", segs=12, rot=(math.pi * 0.5, 0, 0))
+    b.cylinder((0.0, 2.15, -0.37), 0.011, 0.011, 0.38, "brass", segs=8, rot=(math.pi * 0.5, 0, 0))
+    b.cylinder((0.0, 2.115, -0.19), 0.125, 0.125, 0.018, "brass", segs=18)
+    # Termostatik batarya gövdesi (duvara gömülü rozetler + yatay silindir)
+    b.box((0.0, 1.08, -0.545), (0.24, 0.042, 0.046), "brass", bevel=0.008, segments=1)
+    for mx in (-0.085, 0.085):
+        b.cylinder((mx, 1.08, -0.565), 0.026, 0.026, 0.024, "brass", segs=10, rot=(math.pi * 0.5, 0, 0))
     b.build_object(col)
 
 
@@ -787,7 +800,7 @@ def build_bookshelf(mats: Dict[str, bpy.types.Material], col: bpy.types.Collecti
 def build_door_leaf(mats: Dict[str, bpy.types.Material], col: bpy.types.Collection) -> None:
     """Pirinç kollu, modern gizli derzli ceviz iç oda kapı kanadı (menteşe x=0)."""
     b = AssetBuilder("ASSET_door_leaf", mats)
-    w, h, t = 0.86, 2.10, 0.042
+    w, h, t = 0.76, 2.09, 0.042
     b.box((w * 0.5, h * 0.5, 0.0), (w, h, t), "walnut", bevel=0.005, segments=1)
     # Minimalist dikey pirinç kakma şerit + her iki yüzde kapı kolu
     b.box((w * 0.78, h * 0.5, t * 0.5 + 0.002), (0.012, h - 0.16, 0.004), "brass")

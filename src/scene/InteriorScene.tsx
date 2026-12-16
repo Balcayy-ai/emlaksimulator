@@ -111,11 +111,13 @@ function buildWallPieces(wall: WallSpec, ceilingH: number, index: number): {
         })
       }
     } else if (op.kind === 'door') {
-      const ft = 0.06
+      const ft = 0.055
+      const sideH = op.height - ft
       pieces.push(
-        { key: `w${index}-dt-${oi}`, pos: [lx, op.height - ft / 2, 0], size: [op.w, ft, t + 0.03], kind: 'door_frame' },
-        { key: `w${index}-dl-${oi}`, pos: [lx - op.w / 2 + ft / 2, op.height / 2, 0], size: [ft, op.height, t + 0.03], kind: 'door_frame' },
-        { key: `w${index}-dr-${oi}`, pos: [lx + op.w / 2 - ft / 2, op.height / 2, 0], size: [ft, op.height, t + 0.03], kind: 'door_frame' },
+        // Üst kasa + her iki yan kasa (köşe Z-fighting'siz birleşim)
+        { key: `w${index}-dt-${oi}`, pos: [lx, op.height - ft / 2, 0], size: [op.w + 0.06, ft, t + 0.036], kind: 'door_frame' },
+        { key: `w${index}-dl-${oi}`, pos: [lx - op.w / 2 + ft / 2, sideH / 2, 0], size: [ft, sideH, t + 0.032], kind: 'door_frame' },
+        { key: `w${index}-dr-${oi}`, pos: [lx + op.w / 2 - ft / 2, sideH / 2, 0], size: [ft, sideH, t + 0.032], kind: 'door_frame' },
       )
     }
     cursor = op.end
@@ -337,7 +339,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
         <group>
           <mesh
             position={[bathRoom.x, plan.ceilingHeight / 2, bathRoom.z - bathRoom.d / 2 + 0.132]}
-            scale={[bathRoom.w - 0.18, plan.ceilingHeight - 0.04, 0.014]}
+            scale={[bathRoom.w - 0.14, plan.ceilingHeight - 0.04, 0.014]}
             geometry={G.box}
             material={P.bathWall}
             receiveShadow
@@ -348,7 +350,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
               plan.ceilingHeight / 2,
               bathRoom.z,
             ]}
-            scale={[0.014, plan.ceilingHeight - 0.04, bathRoom.d - 0.24]}
+            scale={[0.014, plan.ceilingHeight - 0.04, bathRoom.d - 0.2]}
             geometry={G.box}
             material={P.bathWall}
             receiveShadow
@@ -356,7 +358,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
           {plan.layout !== '1+1' ? (
             <mesh
               position={[bathRoom.x - bathRoom.w / 2 + 0.082, plan.ceilingHeight / 2, bathRoom.z]}
-              scale={[0.014, plan.ceilingHeight - 0.04, bathRoom.d - 0.24]}
+              scale={[0.014, plan.ceilingHeight - 0.04, bathRoom.d - 0.2]}
               geometry={G.box}
               material={P.bathWall}
               receiveShadow
@@ -364,7 +366,7 @@ export function InteriorScene({ liveHourRef }: InteriorSceneProps) {
           ) : (
             <mesh
               position={[bathRoom.x, plan.ceilingHeight / 2, bathRoom.z + bathRoom.d / 2 - 0.082]}
-              scale={[bathRoom.w - 0.22, plan.ceilingHeight - 0.04, 0.014]}
+              scale={[bathRoom.w - 0.16, plan.ceilingHeight - 0.04, 0.014]}
               geometry={G.box}
               material={P.bathWall}
               receiveShadow

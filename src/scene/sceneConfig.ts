@@ -44,7 +44,9 @@ export const SCENE_COLORS = {
   railing: '#9eb8c9',
   selected: '#2262e3',
   hoverTint: '#ffffff',
-  filteredOut: '#dfdCD5',
+  originalPlaster: '#f0ebe0',
+  layoutMatch: '#7a9ec9',
+  filteredOut: '#cfcbc3',
   trunk: '#755c47',
   foliage: '#6e8c60',
 } as const

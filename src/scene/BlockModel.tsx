@@ -117,15 +117,20 @@ export function BlockModel({ block, units }: BlockModelProps) {
   }, [visibleUnits, visibleBalconies, visibleSlabs])
 
   // Renkler: seçim, hover, filtre veya kesit değiştiğinde güncellenir.
+  // Satılık/Opsiyonlu/Satıldı işaretli değilse daireler orijinal cephe sıvasıyla kalır.
   useLayoutEffect(() => {
     const body = bodyRef.current
     if (!body) return
+    const hasStatusFilter = filter.statuses.length > 0
+    const hasOtherFilter = filter.layouts.length > 0 || filter.maxPrice !== null
     for (let i = 0; i < visibleUnits.length; i++) {
       const u = visibleUnits[i]
       if (selectedUnitId === u.id) tmpColor.set(SCENE_COLORS.selected)
       else if (!matchesFilter(u, filter)) tmpColor.set(SCENE_COLORS.filteredOut)
       else if (hoveredUnitId === u.id) tmpColor.set(SCENE_COLORS.hoverTint)
-      else tmpColor.set(STATUS_COLOR[u.status])
+      else if (hasStatusFilter) tmpColor.set(STATUS_COLOR[u.status])
+      else if (hasOtherFilter) tmpColor.set(SCENE_COLORS.layoutMatch)
+      else tmpColor.set(SCENE_COLORS.originalPlaster)
       body.setColorAt(i, tmpColor)
     }
     if (body.instanceColor) body.instanceColor.needsUpdate = true

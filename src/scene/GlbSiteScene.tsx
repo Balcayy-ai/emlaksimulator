@@ -26,9 +26,10 @@ const GLB_STATUS_TINT = {
   available: '#63a683',
   reserved: '#d9ae5e',
   sold: '#b67b7d',
+  layoutMatch: '#7a9ec9',
   selected: '#2665e6',
   hovered: '#ffffff',
-  filteredOut: '#e5e2dc',
+  filteredOut: '#cfcbc3',
 } as const
 
 const NO_CAST_MATS = new Set([
@@ -59,6 +60,7 @@ const zeroColor = new Color('#000000')
 interface UnitBindings {
   root: Object3D
   plasterMats: MeshStandardMaterial[]
+  originalPlasterColors: Color[]
   glassMats: MeshStandardMaterial[]
   /** 0..1 arası eşik: akşam kararırken daire ışıklarının kademeli yanması için. */
   duskThreshold: number
@@ -172,6 +174,7 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
     const uId = exactUnitNodeId(obj.name)
     if (uId && !units.has(uId)) {
       const plasterMats: MeshStandardMaterial[] = []
+      const originalPlasterColors: Color[] = []
       const glassMats: MeshStandardMaterial[] = []
       obj.traverse((child) => {
         if (!(child instanceof Mesh) || !(child.material instanceof MeshStandardMaterial)) return
@@ -181,6 +184,7 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
           applyMicroPbrTexture(clone, textures)
           child.material = clone
           plasterMats.push(clone)
+          originalPlasterColors.push(clone.color.clone())
           clonedMaterials.push(clone)
         } else if (matName.startsWith('Mat_WindowGlass')) {
           const clone = child.material.clone()
@@ -193,7 +197,7 @@ function prepareIndexedScene(source: Object3D): IndexedScene {
       const hash = (num * 17 + uId.charCodeAt(0) * 7) % 10
       const duskThreshold = (hash % 5) * 0.16
       const nightBrightness = hash < 3 ? 0.05 : 0.72 + (hash % 4) * 0.22
-      units.set(uId, { root: obj, plasterMats, glassMats, duskThreshold, nightBrightness })
+      units.set(uId, { root: obj, plasterMats, originalPlasterColors, glassMats, duskThreshold, nightBrightness })
       return
     }
 
@@ -315,6 +319,9 @@ function applyStructureAndSelection(
     if (core) core.scale.y = visibleFloors / block.floorCount
   }
 
+  const hasStatusFilter = filter.statuses.length > 0
+  const hasOtherFilter = filter.layouts.length > 0 || filter.maxPrice !== null
+
   for (const unit of project.units) {
     const visibleFloors = visibleFloorsByBlock.get(unit.blockId) ?? 99
     const visible = unit.floor < visibleFloors
@@ -325,14 +332,23 @@ function applyStructureAndSelection(
       const isSelected = selectedUnitId === unit.id
       const isHovered = hoveredUnitId === unit.id
       const matches = matchesFilter(unit, filter)
+      const useOriginalPlaster = !isSelected && !isHovered && matches && !hasStatusFilter && !hasOtherFilter
 
-      if (isSelected) tmpColor.set(GLB_STATUS_TINT.selected)
-      else if (!matches) tmpColor.set(GLB_STATUS_TINT.filteredOut)
-      else if (isHovered) tmpColor.set(GLB_STATUS_TINT.hovered)
-      else tmpColor.set(GLB_STATUS_TINT[unit.status])
+      if (!useOriginalPlaster) {
+        if (isSelected) tmpColor.set(GLB_STATUS_TINT.selected)
+        else if (!matches) tmpColor.set(GLB_STATUS_TINT.filteredOut)
+        else if (isHovered) tmpColor.set(GLB_STATUS_TINT.hovered)
+        else if (hasStatusFilter) tmpColor.set(GLB_STATUS_TINT[unit.status])
+        else tmpColor.set(GLB_STATUS_TINT.layoutMatch)
+      }
 
-      for (const pm of binding.plasterMats) {
-        pm.color.copy(tmpColor)
+      for (let i = 0; i < binding.plasterMats.length; i++) {
+        const pm = binding.plasterMats[i]
+        if (useOriginalPlaster) {
+          pm.color.copy(binding.originalPlasterColors[i])
+        } else {
+          pm.color.copy(tmpColor)
+        }
         if (isSelected) {
           pm.emissive.copy(selectedEmissive)
           pm.emissiveIntensity = 0.24

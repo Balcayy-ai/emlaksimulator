@@ -697,29 +697,35 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
     col = make_collection("SITE_ENVIRONMENT", parent_col)
     rng = random.Random(2026)
 
-    # 1) Geniş arazi, site podyumu, taş yollar, çimler ve oyun/spor sahası
+    # 1) Geniş arazi, site podyumu, taş yollar, çimler ve oyun/spor sahası (sıfır eş-düzlem Z-fighting)
     bm_ground = bmesh.new()
-    add_box_t(bm_ground, 0.0, -0.18, 0.0, 600.0, 0.30, 600.0, mat_idx=0)
+    # Katman 0: Vadi taban zemini (top = -0.050)
+    add_box_t(bm_ground, 0.0, -0.20, 0.0, 600.0, 0.30, 600.0, mat_idx=0)
+    # Katman 4: Site podyum plakası (top = +0.050)
     add_box_t(bm_ground, 0.0, -0.02, -4.0, 100.0, 0.14, 96.0, mat_idx=1)
-    add_box_t(bm_ground, 0.0, 0.055, -3.0, 96.0, 0.04, 15.0, mat_idx=2)
-    add_box_t(bm_ground, 0.0, 0.055, -4.0, 16.0, 0.04, 92.0, mat_idx=2)
+    # Katman 5b: Ana yürüyüş eksenleri (top = +0.094, kesişimde çakışmasız bölünmüş)
+    add_box_t(bm_ground, 0.0, 0.072, -3.0, 96.0, 0.044, 15.0, mat_idx=2)
+    add_box_t(bm_ground, 0.0, 0.072, -30.25, 16.0, 0.044, 39.5, mat_idx=2)
+    add_box_t(bm_ground, 0.0, 0.072, 23.25, 16.0, 0.044, 37.5, mat_idx=2)
 
+    # Katman 5: 4 çim adası (top = +0.085; güney çimler z=32.8'de biter -> misafir otoparkları z=[33.25..41.75] ile 0 çakışma!)
     for gx, gz, gw, gd in [
-        (-28.0, 22.0, 38.0, 34.0),
-        (28.0, 22.0, 38.0, 34.0),
+        (-28.0, 18.9, 38.0, 27.8),
+        (28.0, 18.9, 38.0, 27.8),
         (-28.0, -28.0, 38.0, 38.0),
         (28.0, -28.0, 38.0, 38.0),
     ]:
-        add_box_t(bm_ground, gx, 0.05, gz, gw, 0.04, gd, mat_idx=3)
+        add_box_t(bm_ground, gx, 0.065, gz, gw, 0.04, gd, mat_idx=3)
 
-    # Batı çim köşesinde çocuk oyun & çok amaçlı saha alanı
-    add_box_t(bm_ground, -38.5, 0.085, -3.0, 13.0, 0.05, 11.0, mat_idx=5)
+    # Batı çim köşesinde çocuk oyun & çok amaçlı saha alanı (top = +0.115)
+    add_box_t(bm_ground, -38.5, 0.095, -3.0, 13.0, 0.04, 11.0, mat_idx=5)
 
-    # Çevre mahalle parkları
-    add_box_t(bm_ground, 96.0, -0.01, -4.0, 44.0, 0.06, 74.0, mat_idx=4)
-    add_box_t(bm_ground, -98.0, -0.01, 24.0, 42.0, 0.06, 48.0, mat_idx=4)
-    add_box_t(bm_ground, 96.0, 0.03, -4.0, 4.0, 0.03, 68.0, mat_idx=2)
-    add_box_t(bm_ground, 96.0, 0.03, -4.0, 38.0, 0.03, 3.6, mat_idx=2)
+    # Çevre mahalle parkları (top = +0.010, kesişimsiz yürüyüş yolları top = +0.055)
+    add_box_t(bm_ground, 96.0, -0.02, -4.0, 44.0, 0.06, 74.0, mat_idx=4)
+    add_box_t(bm_ground, -98.0, -0.02, 24.0, 42.0, 0.06, 48.0, mat_idx=4)
+    add_box_t(bm_ground, 96.0, 0.035, -4.0, 38.0, 0.04, 3.6, mat_idx=2)
+    add_box_t(bm_ground, 96.0, 0.035, -21.9, 4.0, 0.04, 32.2, mat_idx=2)
+    add_box_t(bm_ground, 96.0, 0.035, 13.9, 4.0, 0.04, 32.2, mat_idx=2)
 
     finalize_mesh(
         "SITE_GROUND_AND_GRASS",
@@ -804,47 +810,59 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
         uv_scale=0.35,
     )
 
-    # 3) Ana Bulvar, Çevre Caddeleri, Kaldırımlar, Şeritler, Yaya Geçidi & Otopark
+    # 3) Ana Bulvar, Çevre Caddeleri, Kaldırımlar, Şeritler, Yaya Geçidi & Otopark (sıfır eş-düzlem çakışma)
     bm_roads = bmesh.new()
-    add_box_t(bm_roads, 0.0, 0.01, 53.0, 480.0, 0.04, 14.5, mat_idx=0)
-    add_box_t(bm_roads, -58.0, 0.01, -4.0, 11.0, 0.04, 360.0, mat_idx=0)
-    add_box_t(bm_roads, 58.0, 0.01, -4.0, 11.0, 0.04, 360.0, mat_idx=0)
-    add_box_t(bm_roads, 0.0, 0.01, -60.0, 480.0, 0.04, 11.0, mat_idx=0)
-    add_box_t(bm_roads, 0.0, 0.02, 43.0, 8.2, 0.05, 10.5, mat_idx=0)
+    # Katman 1: Doğu-Batı ana bulvar + kuzey caddesi (top = +0.010)
+    add_box_t(bm_roads, 0.0, -0.02, 53.0, 480.0, 0.06, 14.5, mat_idx=0)
+    add_box_t(bm_roads, 0.0, -0.02, -60.0, 480.0, 0.06, 11.0, mat_idx=0)
+    # Kuzey-Güney yan caddeler kavşaklarda bölünerek sıfır Z-fighting ile bağlanır (top = +0.010)
+    for side_x in (-58.0, 58.0):
+        add_box_t(bm_roads, side_x, -0.02, 118.125, 11.0, 0.06, 115.75, mat_idx=0)
+        add_box_t(bm_roads, side_x, -0.02, -4.375, 11.0, 0.06, 100.25, mat_idx=0)
+        add_box_t(bm_roads, side_x, -0.02, -124.75, 11.0, 0.06, 118.5, mat_idx=0)
 
-    # Açık misafir otoparkları
+    # Site ana giriş araç rampası (bulvar -> avlu arası kesintisiz, top = +0.098)
+    add_box_t(bm_roads, 0.0, 0.068, 43.2, 8.8, 0.06, 6.2, mat_idx=0)
+
+    # Açık misafir otoparkları (çimden tamamen ayrı, podyum üstünde temiz +0.100 asfalt + bordür + +0.123 park çizgileri)
     for side in (-1, 1):
-        add_box_t(bm_roads, side * 38.0, 0.04, 37.5, 18.0, 0.05, 8.5, mat_idx=0)
+        px_c = side * 38.0
+        add_box_t(bm_roads, px_c, 0.075, 37.5, 18.0, 0.05, 8.5, mat_idx=0)
+        # Otopark çevre beton bordürleri (kuzey, iç yan, dış yan — top = +0.145)
+        add_box_t(bm_roads, px_c, 0.115, 33.15, 18.4, 0.06, 0.24, mat_idx=2)
+        add_box_t(bm_roads, px_c - side * 9.12, 0.115, 37.5, 0.24, 0.06, 8.9, mat_idx=2)
+        add_box_t(bm_roads, px_c + side * 9.12, 0.115, 37.5, 0.24, 0.06, 8.9, mat_idx=2)
         for i in range(7):
-            add_box_t(bm_roads, side * (30.0 + i * 2.65), 0.072, 37.5, 0.12, 0.015, 5.2, mat_idx=1)
+            add_box_t(bm_roads, side * (30.0 + i * 2.65), 0.114, 37.5, 0.14, 0.018, 5.2, mat_idx=1)
 
-    # Kaldırımlar + bordür yükseklikleri
-    add_box_t(bm_roads, 0.0, 0.08, 44.8, 480.0, 0.14, 2.5, mat_idx=2)
+    # Kaldırımlar + bordür yükseklikleri (site giriş kapısı x=[-4.6..+4.6] arası açık bırakılır)
+    add_box_t(bm_roads, -122.3, 0.08, 44.8, 235.4, 0.14, 2.5, mat_idx=2)
+    add_box_t(bm_roads, 122.3, 0.08, 44.8, 235.4, 0.14, 2.5, mat_idx=2)
     add_box_t(bm_roads, 0.0, 0.08, 61.5, 480.0, 0.14, 2.7, mat_idx=2)
     add_box_t(bm_roads, -51.4, 0.08, -4.0, 2.3, 0.14, 106.0, mat_idx=2)
     add_box_t(bm_roads, 51.4, 0.08, -4.0, 2.3, 0.14, 106.0, mat_idx=2)
 
-    # Şerit çizgileri, orta refüj adası, yaya geçitleri
+    # Şerit çizgileri, orta refüj adası, yaya geçitleri (top = +0.047, yol üstünde net ayrım)
     for mx_seg in [(-125.0, 118.0), (-33.0, 42.0), (33.0, 42.0), (125.0, 118.0)]:
         cx_m, len_m = mx_seg
         add_box_t(bm_roads, cx_m, 0.12, 53.0, len_m, 0.20, 1.55, mat_idx=2)
     for x in range(-190, 195, 10):
         if -10 <= x <= 10 or abs(abs(x) - 58) < 9:
             continue
-        add_box_t(bm_roads, float(x), 0.036, 49.4, 4.4, 0.015, 0.18, mat_idx=1)
-        add_box_t(bm_roads, float(x), 0.036, 56.6, 4.4, 0.015, 0.18, mat_idx=1)
+        add_box_t(bm_roads, float(x), 0.035, 49.4, 4.4, 0.024, 0.20, mat_idx=1)
+        add_box_t(bm_roads, float(x), 0.035, 56.6, 4.4, 0.024, 0.20, mat_idx=1)
     for z in range(-130, 135, 12):
         if 44 <= z <= 63 or -66 <= z <= -54:
             continue
-        add_box_t(bm_roads, -58.0, 0.036, float(z), 0.20, 0.015, 4.6, mat_idx=1)
-        add_box_t(bm_roads, 58.0, 0.036, float(z), 0.20, 0.015, 4.6, mat_idx=1)
+        add_box_t(bm_roads, -58.0, 0.035, float(z), 0.20, 0.024, 4.6, mat_idx=1)
+        add_box_t(bm_roads, 58.0, 0.035, float(z), 0.20, 0.024, 4.6, mat_idx=1)
     for i in range(6):
-        add_box_t(bm_roads, -5.0 + i * 2.0, 0.038, 47.4, 0.9, 0.015, 3.2, mat_idx=1)
+        add_box_t(bm_roads, -5.0 + i * 2.0, 0.035, 47.4, 0.9, 0.024, 3.2, mat_idx=1)
     # Doğu ve batı kavşak yaya geçitleri
     for side_x in (-58.0, 58.0):
         for i in range(5):
-            add_box_t(bm_roads, side_x - 3.6 + i * 1.8, 0.038, 44.0, 0.75, 0.015, 2.8, mat_idx=1)
-            add_box_t(bm_roads, side_x - 3.6 + i * 1.8, 0.038, 62.0, 0.75, 0.015, 2.8, mat_idx=1)
+            add_box_t(bm_roads, side_x - 3.6 + i * 1.8, 0.035, 44.0, 0.75, 0.024, 2.8, mat_idx=1)
+            add_box_t(bm_roads, side_x - 3.6 + i * 1.8, 0.035, 62.0, 0.75, 0.024, 2.8, mat_idx=1)
 
     finalize_mesh(
         "SITE_ROADS_AND_PARKING",
@@ -987,24 +1005,25 @@ def build_site_and_surroundings(mats: Dict[str, bpy.types.Material], parent_col:
         (60.4, 14.0, math.pi, 2, True),
     ]
     for cx, cz, rot_y, body_mat, is_moving in car_placements:
-        add_box_t(bm_cars, cx, 0.56, cz, 1.86, 0.64, 4.45, mat_idx=body_mat, rot_y=rot_y)
-        add_box_t(bm_cars, cx, 1.12, cz, 1.62, 0.52, 2.35, mat_idx=3, rot_y=rot_y)
-        add_box_t(bm_cars, cx, 1.40, cz, 1.54, 0.08, 2.05, mat_idx=body_mat, rot_y=rot_y)
+        base_y = 0.0 if is_moving else 0.09
+        add_box_t(bm_cars, cx, base_y + 0.56, cz, 1.86, 0.64, 4.45, mat_idx=body_mat, rot_y=rot_y)
+        add_box_t(bm_cars, cx, base_y + 1.12, cz, 1.62, 0.52, 2.35, mat_idx=3, rot_y=rot_y)
+        add_box_t(bm_cars, cx, base_y + 1.40, cz, 1.54, 0.08, 2.05, mat_idx=body_mat, rot_y=rot_y)
         cos_r, sin_r = math.cos(rot_y), math.sin(rot_y)
         for wx in (-0.88, 0.88):
             for wz in (-1.35, 1.35):
                 rx = cx + wx * cos_r + wz * sin_r
                 rz = cz - wx * sin_r + wz * cos_r
-                add_box_t(bm_cars, rx, 0.28, rz, 0.24, 0.52, 0.62, mat_idx=4, rot_y=rot_y)
+                add_box_t(bm_cars, rx, base_y + 0.28, rz, 0.24, 0.52, 0.62, mat_idx=4, rot_y=rot_y)
         if is_moving:
             # Ön farlar (+Z lokal) ve arka kırmızı stoplar (-Z lokal)
             for lx_c in (-0.62, 0.62):
                 fx = cx + lx_c * cos_r + 2.23 * sin_r
                 fz_c = cz - lx_c * sin_r + 2.23 * cos_r
-                add_box_t(bm_cars, fx, 0.60, fz_c, 0.34, 0.16, 0.06, mat_idx=5, rot_y=rot_y)
+                add_box_t(bm_cars, fx, base_y + 0.60, fz_c, 0.34, 0.16, 0.06, mat_idx=5, rot_y=rot_y)
                 bx_c = cx + lx_c * cos_r - 2.23 * sin_r
                 bz_c = cz - lx_c * sin_r - 2.23 * cos_r
-                add_box_t(bm_cars, bx_c, 0.62, bz_c, 0.36, 0.14, 0.06, mat_idx=6, rot_y=rot_y)
+                add_box_t(bm_cars, bx_c, base_y + 0.62, bz_c, 0.36, 0.14, 0.06, mat_idx=6, rot_y=rot_y)
 
     finalize_mesh(
         "SITE_CARS",

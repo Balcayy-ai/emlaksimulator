@@ -8,6 +8,7 @@ import {
   type DirectionalLight,
   type Fog,
   type HemisphereLight,
+  PerspectiveCamera,
   type PointLight,
   type Scene,
   type ShaderMaterial,
@@ -63,6 +64,18 @@ function LabelProjector() {
     }
   })
   return null
+}
+
+function syncCameraDepthPrecision(camera: unknown, viewMode: ViewMode): void {
+  if (!(camera instanceof PerspectiveCamera)) return
+  // Dış sahnede yakın düzlemi 1.2 m'ye çekmek 24-bit derinlik hassasiyetini 8× artırır (uzak otopark/şerit Z-fighting'i sıfırlar).
+  const nextNear = viewMode === 'exterior' ? 1.2 : 0.12
+  const nextFar = viewMode === 'exterior' ? 1200 : 800
+  if (camera.near !== nextNear || camera.far !== nextFar) {
+    camera.near = nextNear
+    camera.far = nextFar
+    camera.updateProjectionMatrix()
+  }
 }
 
 function syncShadowFrustum(sun: DirectionalLight | null, viewMode: ViewMode, gl: WebGLRenderer): void {
@@ -139,7 +152,7 @@ function applySolarRig(
  * Güneş sabitken gölge haritası tekrar çizilmez (GPU yükünde ~%50 tasarruf).
  */
 function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject<number> }) {
-  const { gl, scene } = useThree()
+  const { gl, scene, camera } = useThree()
   const timeOfDay = useSimulatorStore((s) => s.timeOfDay)
   const season = useSimulatorStore((s) => s.season)
   const viewMode = useSimulatorStore((s) => s.viewMode)
@@ -176,7 +189,8 @@ function SolarEnvironment({ liveHourRef }: { liveHourRef: React.MutableRefObject
 
   useEffect(() => {
     syncShadowFrustum(sunRef.current, viewMode, gl)
-  }, [viewMode, gl])
+    syncCameraDepthPrecision(camera, viewMode)
+  }, [viewMode, gl, camera])
 
   // Sahne geometrisi veya kesit değiştiğinde gölge haritasını tek seferlik güncelle.
   useEffect(() => {
@@ -346,7 +360,7 @@ export function SimulatorCanvas() {
         toneMappingExposure: 1,
         outputColorSpace: SRGBColorSpace,
       }}
-      camera={{ position: [...CAMERA_OVERVIEW.position], fov: 40, near: 0.15, far: 1400 }}
+      camera={{ position: [...CAMERA_OVERVIEW.position], fov: 40, near: 1.2, far: 1200 }}
       onPointerLeave={() => hoverUnit(null)}
       onCreated={({ gl }) => configureShadowCaching(gl)}
     >

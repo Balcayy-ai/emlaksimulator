@@ -43,9 +43,13 @@ function InteriorLoadingOverlay() {
   )
 }
 
+function UrlSyncBridge() {
+  useUrlSync()
+  return null
+}
+
 export default function App() {
   useProjectLoader()
-  useUrlSync()
   useKeyboardShortcuts()
 
   const [commandOpen, setCommandOpen] = useState(false)
@@ -66,6 +70,7 @@ export default function App() {
 
   return (
     <div className="app">
+      <UrlSyncBridge />
       <div className="canvas-layer">
         <SimulatorCanvas />
       </div>
